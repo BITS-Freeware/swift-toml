@@ -486,6 +486,11 @@ public struct Lexer: Sendable {
                 } else {
                     break
                 }
+            } else if (c == "+" || c == "-") && isExponentSignContext(s) {
+                // A sign immediately after an e/E exponent marker belongs to
+                // the number (e.g. 3e+2), not a new token.
+                s.append(Character(c))
+                advance()
             } else if isAtomChar(c) {
                 s.append(Character(c))
                 advance()
@@ -554,5 +559,15 @@ public struct Lexer: Sendable {
         guard let prev = s.last, isDigitScalar(prev) else { return false }
         guard index + 1 < scalars.count else { return false }
         return isDigit(scalars[index + 1])
+    }
+
+    /// True when the atom ends in an `e`/`E` exponent marker preceded by a
+    /// digit, so a following `+`/`-` is the exponent sign (e.g. `3e+2`).
+    private func isExponentSignContext(_ s: String) -> Bool {
+        let scal = Array(s.unicodeScalars)
+        guard scal.count >= 2 else { return false }
+        let last = scal[scal.count - 1]
+        guard last == "e" || last == "E" else { return false }
+        return isDigit(scal[scal.count - 2])
     }
 }

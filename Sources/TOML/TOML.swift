@@ -37,7 +37,10 @@ public struct TOMLError: Error, Equatable, Sendable {
 public enum TOML {
     /// Parses a TOML 1.0 document.
     public static func parse(_ data: Data) throws -> TOMLValue {
-        throw TOMLError(message: "TOML.parse is not implemented yet")
+        var lexer = try Lexer(data)
+        let tokens = try lexer.tokenize()
+        var parser = Parser(tokens: tokens)
+        return try parser.parseDocument()
     }
 
     /// Serializes a value to TOML 1.0 text.
@@ -47,11 +50,11 @@ public enum TOML {
 
     /// Encodes a value as the tagged JSON used by the toml-test harness.
     public static func taggedJSON(_ value: TOMLValue) throws -> String {
-        throw TOMLError(message: "TOML.taggedJSON is not implemented yet")
+        try TaggedJSON.encode(value)
     }
 
     /// Decodes a value from the tagged JSON used by the toml-test harness.
     public static func value(fromTaggedJSON data: Data) throws -> TOMLValue {
-        throw TOMLError(message: "TOML.value(fromTaggedJSON:) is not implemented yet")
+        try TaggedJSON.decode(data)
     }
 }

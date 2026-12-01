@@ -1,0 +1,154 @@
+import Foundation
+
+/// Encodes and decodes the tagged JSON format used by the toml-test harness.
+///
+/// Each scalar is `{"type": <name>, "value": <value>}`. A table is a JSON
+/// object mapping keys to tagged values; an array is a JSON array of tagged
+/// values.
+enum TaggedJSON {
+    // MARK: - Encoding
+
+    /// Encodes a value as tagged JSON text.
+    static func encode(_ value: TOMLValue) throws -> String {
+        let json = try jsonValue(for: value)
+        let data = try JSONSerialization.data(
+            withJSONObject: json,
+            options: [.sortedKeys, .withoutEscapingSlashes]
+        )
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw TOMLError(message: "failed to encode tagged JSON")
+        }
+        return text
+    }
+
+    /// Builds a JSON-compatible object for a value.
+    private static func jsonValue(for value: TOMLValue) throws -> Any {
+        switch value {
+        case .table(let table):
+            var dict: [String: Any] = [:]
+            for (key, v) in table {
+                dict[key] = try jsonValue(for: v)
+            }
+            return dict
+        case .array(let array):
+            return try array.map { try jsonValue(for: $0) }
+        case .string(let s):
+            return tag("string", value: s)
+        case .integer(let i):
+            return tag("integer", value: String(i))
+        case .float(let f):
+            return tag("float", value: floatString(f))
+        case .bool(let b):
+            // Bool value is a JSON boolean, not a string.
+            return ["type": "bool", "value": b]
+        case .dateTime(let s):
+            return tag("datetime", value: s)
+        case .localDateTime(let s):
+            return tag("datetime-local", value: s)
+        case .localDate(let s):
+            return tag("date-local", value: s)
+        case .localTime(let s):
+            return tag("time-local", value: s)
+        }
+    }
+
+    private static func tag(_ type: String, value: String) -> [String: Any] {
+        ["type": type, "value": value]
+    }
+
+    /// A float string in the harness's canonical form: the shortest
+    /// round-trip representation, with integer-valued floats written without
+    /// a fractional part (e.g. 300.0 → "300", 3.14 → "3.14").
+    private static func floatString(_ f: Double) -> String {
+        if f.isNaN { return "nan" }
+        if f == .infinity { return "inf" }
+        if f == -.infinity { return "-inf" }
+        if f == f.rounded() && abs(f) < 1e15 {
+            return String(Int64(f))
+        }
+        return String(f)
+    }
+
+    // MARK: - Decoding
+
+    /// Decodes a value from tagged JSON data.
+    static func decode(_ data: Data) throws -> TOMLValue {
+        let options: JSONSerialization.ReadingOptions = [.fragmentsAllowed]
+        guard let json = try? JSONSerialization.jsonObject(
+            with: data, options: options
+        ) else {
+            throw TOMLError(message: "invalid tagged JSON")
+        }
+        return try value(from: json)
+    }
+
+    private static func value(from json: Any) throws -> TOMLValue {
+        if let dict = json as? [String: Any] {
+            // A tagged scalar.
+            if let type = dict["type"] as? String {
+                return try scalar(type: type, dict: dict)
+            }
+            // A table.
+            var table: [String: TOMLValue] = [:]
+            for (key, v) in dict {
+                table[key] = try value(from: v)
+            }
+            return .table(table)
+        }
+        if let array = json as? [Any] {
+            return .array(try array.map { try value(from: $0) })
+        }
+        throw TOMLError(message: "unexpected tagged JSON value")
+    }
+
+    private static func scalar(type: String, dict: [String: Any]) throws -> TOMLValue {
+        switch type {
+        case "string":
+            guard let s = dict["value"] as? String else { throw bad() }
+            return .string(s)
+        case "integer":
+            guard let s = dict["value"] as? String, let i = Int64(s) else { throw bad() }
+            return .integer(i)
+        case "float":
+            guard let s = dict["value"] as? String else { throw bad() }
+            return .float(parseFloatString(s))
+        case "bool":
+            // The toml-test harness stores booleans as the strings "true"/
+            // "false"; accept a JSON boolean too for robustness.
+            if let b = dict["value"] as? Bool {
+                return .bool(b)
+            }
+            guard let s = dict["value"] as? String else { throw bad() }
+            if s == "true" { return .bool(true) }
+            if s == "false" { return .bool(false) }
+            throw bad()
+        case "datetime":
+            guard let s = dict["value"] as? String else { throw bad() }
+            return .dateTime(s)
+        case "datetime-local":
+            guard let s = dict["value"] as? String else { throw bad() }
+            return .localDateTime(s)
+        case "date-local":
+            guard let s = dict["value"] as? String else { throw bad() }
+            return .localDate(s)
+        case "time-local":
+            guard let s = dict["value"] as? String else { throw bad() }
+            return .localTime(s)
+        default:
+            throw bad()
+        }
+    }
+
+    private static func parseFloatString(_ s: String) -> Double {
+        switch s {
+        case "inf", "infinity": return .infinity
+        case "-inf", "-infinity": return -.infinity
+        case "nan": return .nan
+        default: return Double(s) ?? .nan
+        }
+    }
+
+    private static func bad() -> TOMLError {
+        TOMLError(message: "malformed tagged JSON scalar")
+    }
+}
