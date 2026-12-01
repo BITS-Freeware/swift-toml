@@ -2,12 +2,12 @@
 
 - **Current milestone:** M8 (Documentation and 0.1.0) — done.
 - **Last done:** M8 complete — README API guide (parse/encode/Codable examples, verified against the real API), `CHANGELOG.md` (0.1.0), ADR 0004 (re-export Foundation so `import TOML` alone exposes `Data`). Tagged and pushed `v0.1.0`; CI green (run 46642923683). 83 tests pass, check.sh green.
-- **Next step:** none — all milestones done. "Move to BITS-Freeware" is under Needs the Maintainer.
+- **Next step:** none — all milestones done.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Move the finished `swift-toml` to BITS-Freeware (after the `v0.1.0` tag is pushed and CI is green).
+- Nothing.
 
 ## Log
 
@@ -23,3 +23,4 @@
 - 2026-12-01: M7 done — `toml-bench` (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` <100 ms gate + full median modes, run in release (debug ~4× slower); seeded random-document round-trip test (25 seeds + large tree). `check.sh` builds the benchmark in release and runs `--quick`. 65 ms median (Apple M6, release); 83 tests pass, check.sh green.
 - 2026-12-01: ADR 0003 — scoped the <100 ms gate to a **local** Apple Silicon machine. `macos-latest` is an M1 but a shared runner (218 ms vs 335 ms across runs of the identical parser) and `ubuntu-latest` is x86, so CI reports but doesn't gate. Recorded CI numbers in docs/PERF.md.
 - 2026-12-01: M8 done — README API guide (parse/encode/Codable examples verified against the real API), CHANGELOG.md (0.1.0), ADR 0004 (re-export Foundation so `import TOML` alone exposes `Data`). Tagged and pushed `v0.1.0`; CI green (run 46642923683). All milestones complete.
+- 2026-12-01: moved to BITS-Freeware.
