@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M8 (Documentation and 0.1.0)
-- **Last done:** M8 docs — README API guide (parse/encode/Codable examples, verified against the real API), `CHANGELOG.md` (0.1.0), ADR 0004 (re-export Foundation so `import TOML` alone exposes `Data`). 83 tests pass, check.sh green.
-- **Next step:** tag `v0.1.0`, push, verify CI green; then list "Move to BITS-Freeware" under Needs the Maintainer.
+- **Current milestone:** M8 (Documentation and 0.1.0) — done.
+- **Last done:** M8 complete — README API guide (parse/encode/Codable examples, verified against the real API), `CHANGELOG.md` (0.1.0), ADR 0004 (re-export Foundation so `import TOML` alone exposes `Data`). Tagged and pushed `v0.1.0`; CI green (run 46642923683). 83 tests pass, check.sh green.
+- **Next step:** none — all milestones done. "Move to BITS-Freeware" is under Needs the Maintainer.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -22,3 +22,4 @@
 - 2026-12-01: M6 done — `TOMLDecoder`/`TOMLEncoder` (ADR 0002): key + date strategies, nested types, optionals, arrays of tables, clear type-mismatch errors. Date strategy returns a `TOMLValue` (`.iso8601` → bare date token, `.formatted`/`.custom` → quoted string); whole-second dates emit compact `...T07:32:00Z`. 18 Codable unit tests; 81 tests pass, check.sh green.
 - 2026-12-01: M7 done — `toml-bench` (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` <100 ms gate + full median modes, run in release (debug ~4× slower); seeded random-document round-trip test (25 seeds + large tree). `check.sh` builds the benchmark in release and runs `--quick`. 65 ms median (Apple M6, release); 83 tests pass, check.sh green.
 - 2026-12-01: ADR 0003 — scoped the <100 ms gate to a **local** Apple Silicon machine. `macos-latest` is an M1 but a shared runner (218 ms vs 335 ms across runs of the identical parser) and `ubuntu-latest` is x86, so CI reports but doesn't gate. Recorded CI numbers in docs/PERF.md.
+- 2026-12-01: M8 done — README API guide (parse/encode/Codable examples verified against the real API), CHANGELOG.md (0.1.0), ADR 0004 (re-export Foundation so `import TOML` alone exposes `Data`). Tagged and pushed `v0.1.0`; CI green (run 46642923683). All milestones complete.
