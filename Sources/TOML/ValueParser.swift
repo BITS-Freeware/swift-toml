@@ -52,45 +52,89 @@ enum ValueParser {
     // MARK: - Numbers
 
     /// Parses an integer or float atom. Returns `nil` if the atom is not a
-    /// number.
+    /// valid TOML number.
     private static func parseNumber(_ atom: String) -> TOMLValue? {
-        let cleaned = atom.replacingOccurrences(of: "_", with: "")
-        guard let first = cleaned.first else { return nil }
+        // Optional leading sign (only valid at the very start).
+        var body = atom
+        var signed = false
+        if let f = body.first, f == "+" || f == "-" {
+            signed = true
+            body = String(body.dropFirst())
+        }
+        guard !body.isEmpty else { return nil }
 
-        // Hex, octal, binary integers.
-        if first == "0", cleaned.count >= 3 {
-            let prefix = cleaned.prefix(2)
-            switch prefix {
-            case "0x":
-                if let v = Int64(cleaned.dropFirst(2), radix: 16) {
-                    return .integer(v)
-                }
-            case "0o":
-                if let v = Int64(cleaned.dropFirst(2), radix: 8) {
-                    return .integer(v)
-                }
-            case "0b":
-                if let v = Int64(cleaned.dropFirst(2), radix: 2) {
-                    return .integer(v)
-                }
-            default:
-                break
+        // Hex / octal / binary integers (never signed).
+        if body.count >= 3,
+           body.hasPrefix("0x") || body.hasPrefix("0o") || body.hasPrefix("0b") {
+            guard !signed else { return nil }
+            let (radix, prefixLen): (Int, Int)
+            switch body.prefix(2) {
+            case "0x": (radix, prefixLen) = (16, 2)
+            case "0o": (radix, prefixLen) = (8, 2)
+            case "0b": (radix, prefixLen) = (2, 2)
+            default: return nil
             }
+            let digits = String(body.dropFirst(prefixLen))
+            guard validDigitRun(digits, isDigit: { $0.isHexDigit }) else { return nil }
+            let cleaned = digits.replacingOccurrences(of: "_", with: "")
+            guard let v = Int64(cleaned, radix: radix) else { return nil }
+            return .integer(v)
         }
 
         // Decimal integer or float.
-        let isFloat = cleaned.contains(".") || cleaned.contains("e")
-            || cleaned.contains("E")
+        var intPart = body
+        var fracPart: String? = nil
+        var expPart: String? = nil
+        if let eIdx = body.firstIndex(where: { $0 == "e" || $0 == "E" }) {
+            intPart = String(body[..<eIdx])
+            expPart = String(body[body.index(after: eIdx)...])
+        }
+        if let dotIdx = intPart.firstIndex(of: ".") {
+            fracPart = String(intPart[intPart.index(after: dotIdx)...])
+            intPart = String(intPart[..<dotIdx])
+        }
+
+        // Integer part: a valid digit run with no leading zero (except "0").
+        guard validDigitRun(intPart, isDigit: { $0.isNumber }) else { return nil }
+        let intCleaned = intPart.replacingOccurrences(of: "_", with: "")
+        if intCleaned.count > 1, intCleaned.first == "0" { return nil }
+
+        // Fractional part: a valid digit run (at least one digit).
+        if let frac = fracPart {
+            guard validDigitRun(frac, isDigit: { $0.isNumber }) else { return nil }
+        }
+
+        // Exponent: optional sign then a valid digit run.
+        if let exp = expPart {
+            var e = exp
+            if let s = e.first, s == "+" || s == "-" { e = String(e.dropFirst()) }
+            guard validDigitRun(e, isDigit: { $0.isNumber }) else { return nil }
+        }
+
+        let isFloat = fracPart != nil || expPart != nil
+        let cleaned = atom.replacingOccurrences(of: "_", with: "")
         if isFloat {
-            if let v = Double(cleaned) {
-                return .float(v)
-            }
+            if let v = Double(cleaned) { return .float(v) }
             return nil
         }
-        if let v = Int64(cleaned) {
-            return .integer(v)
-        }
+        if let v = Int64(cleaned) { return .integer(v) }
         return nil
+    }
+
+    /// Validates a digit run that may contain underscores. Underscores are
+    /// allowed only between two digits (never at the ends, never doubled).
+    private static func validDigitRun(_ s: String, isDigit: (Character) -> Bool) -> Bool {
+        let chars = Array(s)
+        guard !chars.isEmpty, isDigit(chars[0]), isDigit(chars[chars.count - 1]) else { return false }
+        for (i, c) in chars.enumerated() {
+            if c == "_" {
+                guard i > 0, i < chars.count - 1 else { return false }
+                guard isDigit(chars[i - 1]), isDigit(chars[i + 1]) else { return false }
+            } else {
+                guard isDigit(c) else { return false }
+            }
+        }
+        return true
     }
 
     // MARK: - Dates and times
@@ -111,9 +155,10 @@ enum ValueParser {
         if let (date, time, offset) = splitDateTime(normalized) {
             guard validDate(date), validTime(time) else { return nil }
             let time = normalizeFraction(time)
-            if offset != nil {
+            if let offset {
+                guard validOffset(offset) else { return nil }
                 // Canonical: uppercase T, uppercase Z, offset as-is.
-                let canonical = date + "T" + time + canonicalOffset(offset!)
+                let canonical = date + "T" + time + canonicalOffset(offset)
                 return .dateTime(canonical)
             } else {
                 return .localDateTime(date + "T" + time)
@@ -235,6 +280,18 @@ enum ValueParser {
 
     private static func isLeap(_ year: Int) -> Bool {
         (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+    }
+
+    /// Validates a timezone offset: "Z"/"z" or "±HH:MM" with hour 00-24 and
+    /// minute 00-59.
+    private static func validOffset(_ s: String) -> Bool {
+        if s == "Z" || s == "z" { return true }
+        let scal = Array(s.unicodeScalars)
+        guard scal.count == 6, scal[0] == "+" || scal[0] == "-", scal[3] == ":" else { return false }
+        for i in [1, 2, 4, 5] where !isDigit(scal[i]) { return false }
+        let hour = Int(String(scal[1...2].map(Character.init)))!
+        let minute = Int(String(scal[4...5].map(Character.init)))!
+        return hour <= 24 && minute <= 59
     }
 
     private static func isDigit(_ c: Unicode.Scalar) -> Bool {

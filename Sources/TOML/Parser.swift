@@ -19,15 +19,36 @@ struct Parser {
 
     /// Parses a whole document into a top-level table.
     mutating func parseDocument() throws -> TOMLValue {
+        // The line on which the previous top-level construct ended. A new
+        // construct must start on a strictly later line: TOML never allows
+        // two key/value pairs or a pair and a table header on the same line.
+        var lastEndLine = 0
         while current.kind != .eof {
+            if current.line <= lastEndLine {
+                throw TOMLError(
+                    message: "unexpected content on the same line as the previous entry",
+                    line: current.line,
+                    column: current.column
+                )
+            }
             if current.kind == .leftBracket {
                 try parseTableHeader()
             } else {
+                let keyLine = current.line
                 let key = try parseKey()
+                // The '=' must be on the same line as the key.
+                if current.kind != .equals || current.line != keyLine {
+                    throw error("expected '=' on the same line as the key", at: current)
+                }
                 try expect(.equals)
+                // The value must be on the same line as the '='.
+                if current.line != keyLine {
+                    throw error("expected a value on the same line as the key", at: current)
+                }
                 let value = try parseValue()
                 try root.set(key: key, value: value, in: target, at: current)
             }
+            lastEndLine = tokens[index - 1].endLine
         }
         return root.value
     }
@@ -36,15 +57,34 @@ struct Parser {
 
     /// Parses `[a.b]` (standard table) or `[[a.b]]` (array of tables).
     private mutating func parseTableHeader() throws {
+        let headerLine = current.line
         try expect(.leftBracket)
+        let firstBracket = tokens[index - 1]
         let isArrayOfTables = current.kind == .leftBracket
         if isArrayOfTables {
+            // The two '[' must be adjacent — no space between them.
+            if current.column != firstBracket.column + 1 {
+                throw error("no space allowed between the two '[' of an array-of-tables header", at: current)
+            }
             try expect(.leftBracket)
         }
         let key = try parseKey()
+        // The closing bracket must be on the same line as the header start.
+        if current.kind != .rightBracket || current.line != headerLine {
+            throw error("expected ']' to close the table header", at: current)
+        }
         try expect(.rightBracket)
+        let firstClosing = tokens[index - 1]
         if isArrayOfTables {
+            // The two ']' must be adjacent — no space between them.
+            if current.kind != .rightBracket || current.line != headerLine
+                || current.column != firstClosing.column + 1 {
+                throw error("no space allowed between the two ']' of an array-of-tables header", at: current)
+            }
             try expect(.rightBracket)
+        } else if current.kind == .rightBracket {
+            // A stray second ']' (e.g. `[[table] ]`).
+            throw error("unexpected ']' after table header", at: current)
         }
         if isArrayOfTables {
             target = try root.appendTable(key: key, at: current)
@@ -153,23 +193,55 @@ struct Parser {
     /// tables, as in the spec example `animal = { type.name = "pug" }`.
     private mutating func parseInlineTable() throws -> TOMLValue {
         try expect(.leftBrace)
+        let openLine = tokens[index - 1].line
         let node = TableNode()
         node.isInline = true
         if current.kind == .rightBrace {
             advance()
             return node.value
         }
+        // Newlines are allowed inside an inline table only within a value.
+        // The first key must be on the same line as the opening brace.
+        if current.line != openLine {
+            throw error("newline not allowed in inline table", at: current)
+        }
         while true {
+            let keyStartLine = current.line
             let key = try parseKey()
+            // '=' must be on the same line as the key.
+            if current.kind != .equals || current.line != keyStartLine {
+                throw error("newline not allowed in inline table", at: current)
+            }
             try expect(.equals)
+            let equalsLine = tokens[index - 1].line
+            // The value must begin on the same line as '='.
+            if current.line != equalsLine {
+                throw error("newline not allowed in inline table", at: current)
+            }
             let value = try parseValue()
             try node.set(key: key, value: value, in: node, at: current)
+            let valueEndLine = tokens[index - 1].endLine
             if current.kind == .comma {
+                // A comma may not be the last token before '}'.
+                if tokens[index + 1].kind == .rightBrace {
+                    throw error("trailing comma not allowed in inline table", at: current)
+                }
+                if current.line != valueEndLine {
+                    throw error("newline not allowed in inline table", at: current)
+                }
+                let commaLine = current.line
                 advance()
                 if current.kind == .rightBrace { break }
+                // The next key must be on the same line as the comma.
+                if current.line != commaLine {
+                    throw error("newline not allowed in inline table", at: current)
+                }
                 continue
             }
             if current.kind == .rightBrace {
+                if current.line != valueEndLine {
+                    throw error("newline not allowed in inline table", at: current)
+                }
                 break
             }
             throw error("expected ',' or '}' in inline table", at: current)

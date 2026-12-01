@@ -19,9 +19,16 @@ public struct Lexer: Sendable {
             throw TOMLError(message: "input is not valid UTF-8")
         }
         var scalars = Array(text.unicodeScalars)
-        // A byte order mark is only allowed at the very start.
+        // A byte order mark is only allowed at the very start, and at most
+        // one. Foundation's UTF-8 decode strips exactly one leading BOM, so
+        // if a BOM still remains at the start there were two or more, which
+        // is invalid.
         if let first = scalars.first, first == Unicode.Scalar(0xFEFF) {
-            scalars.removeFirst()
+            throw TOMLError(
+                message: "multiple byte order marks at start of input",
+                line: 1,
+                column: 1
+            )
         }
         for (i, scalar) in scalars.enumerated() {
             let v = scalar.value
@@ -113,7 +120,7 @@ public struct Lexer: Sendable {
             case "\"":
                 if next == "\"" && scalarsSafe(2) == "\"" {
                     let s = try lexMultiLineBasicString()
-                    tokens.append(Token(kind: .multiLineBasicString(s), line: startLine, column: startColumn))
+                    tokens.append(Token(kind: .multiLineBasicString(s), line: startLine, column: startColumn, endLine: line))
                 } else {
                     let s = try lexBasicString()
                     tokens.append(Token(kind: .basicString(s), line: startLine, column: startColumn))
@@ -121,7 +128,7 @@ public struct Lexer: Sendable {
             case "'":
                 if next == "'" && scalarsSafe(2) == "'" {
                     let s = try lexMultiLineLiteralString()
-                    tokens.append(Token(kind: .multiLineLiteralString(s), line: startLine, column: startColumn))
+                    tokens.append(Token(kind: .multiLineLiteralString(s), line: startLine, column: startColumn, endLine: line))
                 } else {
                     let s = try lexLiteralString()
                     tokens.append(Token(kind: .literalString(s), line: startLine, column: startColumn))
@@ -197,6 +204,13 @@ public struct Lexer: Sendable {
                 advance()
             } else if c == "#" {
                 while let d = current, d != "\n" {
+                    if d == "\r" && next != "\n" {
+                        throw TOMLError(
+                            message: "invalid carriage return not followed by newline",
+                            line: line,
+                            column: column
+                        )
+                    }
                     advance()
                 }
             } else {
@@ -221,6 +235,12 @@ public struct Lexer: Sendable {
             } else if c == "\n" {
                 throw TOMLError(
                     message: "newline in basic string",
+                    line: line,
+                    column: column
+                )
+            } else if c == "\r" && next != "\n" {
+                throw TOMLError(
+                    message: "invalid carriage return not followed by newline",
                     line: line,
                     column: column
                 )
@@ -303,6 +323,12 @@ public struct Lexer: Sendable {
                     line: line,
                     column: column
                 )
+            } else if c == "\r" && next != "\n" {
+                throw TOMLError(
+                    message: "invalid carriage return not followed by newline",
+                    line: line,
+                    column: column
+                )
             }
             result.unicodeScalars.append(c)
             advance()
@@ -333,21 +359,29 @@ public struct Lexer: Sendable {
                     column: column
                 )
             }
-            // Closing delimiter: the first run of three or more quotes. The
-            // last three quotes are the delimiter; any earlier quotes in the
-            // run are content.
-            if c == "\"" && next == "\"" && scalarsSafe(2) == "\"" {
+            // Closing delimiter: a run of three to five quotes. The last
+            // three are the delimiter; any earlier quotes in the run are
+            // content. A run of six or more quotes is not a valid delimiter.
+            if c == "\"" {
                 var run = 0
                 while scalarsSafe(run) == "\"" {
                     run += 1
                 }
-                for _ in 0..<(run - 3) {
-                    result.unicodeScalars.append("\"")
+                if run >= 3 && run <= 5 {
+                    for _ in 0..<(run - 3) {
+                        result.unicodeScalars.append("\"")
+                    }
+                    for _ in 0..<run {
+                        advance()
+                    }
+                    return result
                 }
-                for _ in 0..<run {
-                    advance()
+                if run >= 6 {
+                    throw TOMLError(
+                        message: "invalid multi-line basic string: run of \(run) quotes",
+                        line: line, column: column
+                    )
                 }
-                return result
             }
             if c == "\\" {
                 // Line-ending backslash: trim the following whitespace and
@@ -429,21 +463,29 @@ public struct Lexer: Sendable {
                     column: column
                 )
             }
-            // Closing delimiter: the first run of three or more quotes. The
-            // last three quotes are the delimiter; any earlier quotes in the
-            // run are content.
-            if c == "'" && next == "'" && scalarsSafe(2) == "'" {
+            // Closing delimiter: a run of three to five quotes. The last
+            // three are the delimiter; any earlier quotes in the run are
+            // content. A run of six or more quotes is not a valid delimiter.
+            if c == "'" {
                 var run = 0
                 while scalarsSafe(run) == "'" {
                     run += 1
                 }
-                for _ in 0..<(run - 3) {
-                    result.unicodeScalars.append("'")
+                if run >= 3 && run <= 5 {
+                    for _ in 0..<(run - 3) {
+                        result.unicodeScalars.append("'")
+                    }
+                    for _ in 0..<run {
+                        advance()
+                    }
+                    return result
                 }
-                for _ in 0..<run {
-                    advance()
+                if run >= 6 {
+                    throw TOMLError(
+                        message: "invalid multi-line literal string: run of \(run) quotes",
+                        line: line, column: column
+                    )
                 }
-                return result
             }
             result.unicodeScalars.append(c)
             advance()

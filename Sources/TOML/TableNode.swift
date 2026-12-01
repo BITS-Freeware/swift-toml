@@ -26,6 +26,9 @@ final class TableNode {
     var isInline = false
     /// True when this table was defined by an explicit `[table]` header.
     private(set) var isExplicit = false
+    /// True when this table was created as an intermediate by a dotted key.
+    /// Such a table may not later be named by an explicit `[table]` header.
+    private(set) var createdByDottedKey = false
     /// True when this node is an array of tables.
     private(set) var isArrayOfTables = false
     /// The elements of this array of tables, in order.
@@ -79,9 +82,18 @@ final class TableNode {
                         line: token.line, column: token.column
                     )
                 }
+                // A dotted key may not descend into a table that was
+                // explicitly defined by a [table] header (TOML 1.0).
+                if existing.isExplicit {
+                    throw TOMLError(
+                        message: "dotted key \"\(part)\" cannot extend the table defined by a header",
+                        line: token.line, column: token.column
+                    )
+                }
                 node = existing
             } else {
                 let child = TableNode()
+                child.createdByDottedKey = true
                 node.addChild(part, node: child)
                 node = child
             }
@@ -107,6 +119,14 @@ final class TableNode {
                     if existing.isArrayOfTables {
                         throw TOMLError(
                             message: "key \"\(part)\" is an array of tables and cannot be redefined as a table",
+                            line: token.line, column: token.column
+                        )
+                    }
+                    // A table created by a dotted key may not be named by an
+                    // explicit [table] header (TOML 1.0).
+                    if existing.createdByDottedKey {
+                        throw TOMLError(
+                            message: "table \"\(part)\" was created by a dotted key and cannot be redefined",
                             line: token.line, column: token.column
                         )
                     }

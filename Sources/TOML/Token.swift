@@ -6,11 +6,16 @@ public struct Token: Equatable, Sendable {
     public let kind: TokenKind
     public let line: Int
     public let column: Int
+    /// The 1-based line the token ends on (the line after its last source
+    /// character). For a single-line token this equals `line`; a multi-line
+    /// string token ends on a later line.
+    public let endLine: Int
 
-    public init(kind: TokenKind, line: Int, column: Int) {
+    public init(kind: TokenKind, line: Int, column: Int, endLine: Int? = nil) {
         self.kind = kind
         self.line = line
         self.column = column
+        self.endLine = endLine ?? line
     }
 }
 
