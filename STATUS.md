@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M6 (Codable)
-- **Last done:** M6 complete — `TOMLDecoder`/`TOMLEncoder` with key + date strategies, nested types, optionals, arrays of tables, and clear type-mismatch errors. Date strategy returns a `TOMLValue` (`.iso8601` → bare `.dateTime` token, `.formatted`/`.custom` → quoted string); whole-second dates emit the compact `...T07:32:00Z` form. 18 Codable unit tests + conformance; 81 tests pass, check.sh green.
-- **Next step:** M7: Performance and fuzzing — see ROADMAP.
+- **Current milestone:** M7 (Performance and fuzzing)
+- **Last done:** M7 complete — `toml-bench` executable (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` (<100 ms gate) and full median modes; runs in release (debug is ~4× slower). Seeded random-document round-trip test (25 seeds + one large tree) added. `check.sh` now builds the benchmark in release and runs `--quick`. Recorded: 65 ms median (Apple M6, release). 83 tests pass, check.sh green.
+- **Next step:** M7 is the last milestone — verify CI green, then swift-toml is done.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -20,3 +20,4 @@
 - 2026-12-01: M4 done — invalid conformance (509/509 rejected with position); added `createdByDottedKey` flag + Rule A (dotted-key table can't be named by a header) + Rule B (dotted key can't descend into a header-defined table); inline-table newlines allowed only inside values (multi-line strings/arrays), trailing comma rejected; `[[`/`]]` must be adjacent. All 208 valid + 509 invalid pass; 54 unit tests pass.
 - 2026-12-01: M5 done — serializer emits inline tables (ADR 0001); round-trip + encoder-harness conformance tests (208 valid each) + 9 encoder unit tests; fixed bare-key ASCII-only and inline-table key quoting. 63 tests pass, check.sh green.
 - 2026-12-01: M6 done — `TOMLDecoder`/`TOMLEncoder` (ADR 0002): key + date strategies, nested types, optionals, arrays of tables, clear type-mismatch errors. Date strategy returns a `TOMLValue` (`.iso8601` → bare date token, `.formatted`/`.custom` → quoted string); whole-second dates emit compact `...T07:32:00Z`. 18 Codable unit tests; 81 tests pass, check.sh green.
+- 2026-12-01: M7 done — `toml-bench` (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` <100 ms gate + full median modes, run in release (debug ~4× slower); seeded random-document round-trip test (25 seeds + large tree). `check.sh` builds the benchmark in release and runs `--quick`. 65 ms median (Apple M6, release); 83 tests pass, check.sh green.
