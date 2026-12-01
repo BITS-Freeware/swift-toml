@@ -93,6 +93,21 @@ func makeDocument(targetBytes: Int, seed: UInt64) -> String {
 
 // MARK: - Entry point
 
+/// The 100 ms target is specified for an M-series Mac. Detect Apple Silicon
+/// so the gate is enforced only where the target applies (see ADR 0003).
+func isAppleSilicon() -> Bool {
+    #if canImport(Darwin)
+    var value: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    if sysctlbyname("hw.optional.arm64", &value, &size, nil, 0) == 0 {
+        return value == 1
+    }
+    return false
+    #else
+    return false
+    #endif
+}
+
 func parseOnce(_ data: Data) -> Double {
     let start = Date()
     _ = try! TOML.parse(data)
@@ -111,11 +126,18 @@ let sizeKB = Double(data.count) / 1024.0
 if quick {
     let ms = parseOnce(data)
     print(String(format: "quick: parsed %.0f KB in %.1f ms", sizeKB, ms))
-    if ms < 100.0 {
-        print("PASS: under 100 ms")
+    if isAppleSilicon() {
+        if ms < 100.0 {
+            print("PASS: under 100 ms (Apple Silicon)")
+        } else {
+            print("FAIL: \(String(format: "%.1f", ms)) ms is not under 100 ms")
+            exit(1)
+        }
     } else {
-        print("FAIL: \(String(format: "%.1f", ms)) ms is not under 100 ms")
-        exit(1)
+        // The 100 ms target is scoped to an M-series Mac (ADR 0003). On other
+        // platforms the benchmark still parses the full document as a smoke
+        // test but does not enforce the target.
+        print("INFO: 100 ms target applies to Apple Silicon only; reported for \(String(format: "%.1f", ms)) ms")
     }
 } else {
     let iterations = 20
