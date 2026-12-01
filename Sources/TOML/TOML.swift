@@ -1,4 +1,6 @@
-import Foundation
+// The public API is Data-based, so re-export Foundation: `import TOML` alone
+// is enough to call TOML.parse / TOML.encode and use Data.
+@_exported import Foundation
 
 /// A value in a parsed TOML 1.0 document.
 ///

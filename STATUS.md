@@ -1,13 +1,13 @@
 # Status
 
-- **Current milestone:** M7 (Performance and fuzzing)
-- **Last done:** M7 complete — `toml-bench` (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` + full median modes, run in release (debug ~4× slower). Seeded random-document round-trip test (25 seeds + large tree). `check.sh` builds the benchmark in release and runs `--quick`. 65 ms median (Apple M6, release). The <100 ms gate is enforced only on a **local** Apple Silicon machine (ADR 0003): `macos-latest` is an M1 but a shared runner (218 ms vs 335 ms across runs) and `ubuntu-latest` is x86, so CI reports but doesn't gate. 83 tests pass, check.sh green.
-- **Next step:** verify CI green on the ADR 0003 fix, then M8 (docs + v0.1.0 tag).
+- **Current milestone:** M8 (Documentation and 0.1.0)
+- **Last done:** M8 docs — README API guide (parse/encode/Codable examples, verified against the real API), `CHANGELOG.md` (0.1.0), ADR 0004 (re-export Foundation so `import TOML` alone exposes `Data`). 83 tests pass, check.sh green.
+- **Next step:** tag `v0.1.0`, push, verify CI green; then list "Move to BITS-Freeware" under Needs the Maintainer.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Nothing yet.
+- Move the finished `swift-toml` to BITS-Freeware (after the `v0.1.0` tag is pushed and CI is green).
 
 ## Log
 
