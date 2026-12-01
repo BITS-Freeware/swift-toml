@@ -1,0 +1,129 @@
+import Foundation
+
+/// Serializes a `TOMLValue` tree to TOML 1.0 text.
+///
+/// The serializer emits nested tables and arrays of tables as *inline*
+/// tables (`{ ... }`) rather than `[header]` sections. This is always
+/// semantically equivalent to the parsed value and round-trips exactly,
+/// without the ordering constraints that header sections impose.
+enum TOMLEncoder {
+    /// Serializes a document (a top-level table) to TOML text.
+    static func encode(_ value: TOMLValue) throws -> Data {
+        guard case .table(let root) = value else {
+            throw TOMLError(message: "top-level TOML value must be a table")
+        }
+        var out = ""
+        for (key, v) in ordered(root) {
+            out += "\(encodeKey(key)) = \(encodeValue(v))\n"
+        }
+        return Data(out.utf8)
+    }
+
+    // MARK: - Values
+
+    static func encodeValue(_ value: TOMLValue) -> String {
+        switch value {
+        case .string(let s):
+            return encodeString(s)
+        case .integer(let i):
+            return String(i)
+        case .float(let f):
+            return encodeFloat(f)
+        case .bool(let b):
+            return b ? "true" : "false"
+        case .dateTime(let s), .localDateTime(let s), .localDate(let s), .localTime(let s):
+            // The parser stores these in canonical form; emit verbatim.
+            return s
+        case .array(let arr):
+            return "[" + arr.map { encodeValue($0) }.joined(separator: ", ") + "]"
+        case .table(let table):
+            return encodeInlineTable(table)
+        }
+    }
+
+    // MARK: - Keys
+
+    /// Emits a key, bare when possible and quoted otherwise.
+    static func encodeKey(_ key: String) -> String {
+        if isBareKey(key) {
+            return key
+        }
+        return encodeString(key)
+    }
+
+    /// A bare key is 1+ characters of the ASCII set `[A-Za-z0-9_-]`.
+    /// Non-ASCII letters/digits must be quoted (TOML bare keys are ASCII-only).
+    private static func isBareKey(_ key: String) -> Bool {
+        guard !key.isEmpty else { return false }
+        for scalar in key.unicodeScalars {
+            let v = scalar.value
+            let isASCIIAlnum = (v >= 0x30 && v <= 0x39)   // 0-9
+                || (v >= 0x41 && v <= 0x5A)               // A-Z
+                || (v >= 0x61 && v <= 0x7A)               // a-z
+            if !isASCIIAlnum && v != 0x5F && v != 0x2D {  // _ -
+                return false
+            }
+        }
+        return true
+    }
+
+    // MARK: - Strings
+
+    /// Emits a basic (double-quoted) string with all required escapes.
+    static func encodeString(_ s: String) -> String {
+        var out = "\""
+        for scalar in s.unicodeScalars {
+            switch scalar {
+            case "\\": out += "\\\\"
+            case "\"": out += "\\\""
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            case "\u{08}": out += "\\b"
+            case "\u{0C}": out += "\\f"
+            default:
+                if scalar.value < 0x20 || scalar.value == 0x7F {
+                    // Control characters: \uXXXX.
+                    out += String(format: "\\u%04x", scalar.value)
+                } else {
+                    out.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        out += "\""
+        return out
+    }
+
+    // MARK: - Floats
+
+    /// Emits a float in a form the parser accepts and that round-trips.
+    static func encodeFloat(_ f: Double) -> String {
+        if f.isNaN { return "nan" }
+        if f == .infinity { return "inf" }
+        if f == -.infinity { return "-inf" }
+        // Integer-valued floats must keep a fractional part or exponent to
+        // parse as a float, not an integer.
+        if f == f.rounded() && abs(f) < 1e15 {
+            return "\(Int64(f)).0"
+        }
+        // The shortest round-trip representation.
+        var text = String(f)
+        // Guarantee it parses as a float: add ".0" if it looks integral.
+        if !text.contains(".") && !text.contains("e") && !text.contains("E") {
+            text += ".0"
+        }
+        return text
+    }
+
+    // MARK: - Inline tables
+
+    static func encodeInlineTable(_ table: [String: TOMLValue]) -> String {
+        let pairs = ordered(table).map { "\(encodeKey($0)) = \(encodeValue($1))" }
+        return "{ " + pairs.joined(separator: ", ") + " }"
+    }
+
+    /// Deterministic key order (sorted by key).
+    private static func ordered(_ table: [String: TOMLValue]) -> [(String, TOMLValue)] {
+        table.sorted { $0.key < $1.key }
+    }
+}
