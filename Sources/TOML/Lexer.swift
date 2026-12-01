@@ -127,8 +127,21 @@ public struct Lexer: Sendable {
                     tokens.append(Token(kind: .literalString(s), line: startLine, column: startColumn))
                 }
             case "+", "-":
-                let s = try lexSignedAtom()
-                tokens.append(Token(kind: .atom(s), line: startLine, column: startColumn))
+                // A sign followed by a digit is a signed number; otherwise
+                // the sign starts a bare key (e.g. -key, ---, -) or a signed
+                // inf/nan (e.g. +inf, -nan).
+                if let n = next, isDigit(n) {
+                    let s = try lexSignedAtom()
+                    tokens.append(Token(kind: .atom(s), line: startLine, column: startColumn))
+                } else {
+                    var s = String(current!)
+                    advance()
+                    while let d = current, isBareKeyChar(d) {
+                        s.append(Character(d))
+                        advance()
+                    }
+                    tokens.append(Token(kind: .atom(s), line: startLine, column: startColumn))
+                }
             default:
                 if isBareKeyStart(c) || isDigit(c) {
                     let s = try lexAtom()

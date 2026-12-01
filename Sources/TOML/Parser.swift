@@ -2,46 +2,101 @@ import Foundation
 
 /// A recursive-descent parser over the token stream produced by `Lexer`.
 ///
-/// M2 parses a document of top-level `key = value` pairs where the value is a
-/// scalar (string, integer, float, boolean, or date/time). Arrays, tables and
-/// dotted keys arrive in later milestones.
+/// M3 parses a complete TOML 1.0 document: key/value pairs, dotted keys,
+/// standard tables, arrays of tables, inline tables and arrays, enforcing
+/// every redefinition rule of the specification.
 struct Parser {
     private let tokens: [Token]
     private var index = 0
+    private let root = TableNode()
+    /// The table that receives the next key/value pair.
+    private var target: TableNode
 
     init(tokens: [Token]) {
         self.tokens = tokens
+        self.target = root
     }
 
     /// Parses a whole document into a top-level table.
     mutating func parseDocument() throws -> TOMLValue {
-        var table: [String: TOMLValue] = [:]
         while current.kind != .eof {
-            let key = try parseKey()
-            try expect(.equals)
-            let value = try parseValue()
-            if table[key] != nil {
-                throw error("duplicate key \"\(key)\"", at: current)
+            if current.kind == .leftBracket {
+                try parseTableHeader()
+            } else {
+                let key = try parseKey()
+                try expect(.equals)
+                let value = try parseValue()
+                try root.set(key: key, value: value, in: target, at: current)
             }
-            table[key] = value
         }
-        return .table(table)
+        return root.value
+    }
+
+    // MARK: - Table headers
+
+    /// Parses `[a.b]` (standard table) or `[[a.b]]` (array of tables).
+    private mutating func parseTableHeader() throws {
+        try expect(.leftBracket)
+        let isArrayOfTables = current.kind == .leftBracket
+        if isArrayOfTables {
+            try expect(.leftBracket)
+        }
+        let key = try parseKey()
+        try expect(.rightBracket)
+        if isArrayOfTables {
+            try expect(.rightBracket)
+        }
+        if isArrayOfTables {
+            target = try root.appendTable(key: key, at: current)
+        } else {
+            target = try root.defineTable(key: key, at: current)
+        }
     }
 
     // MARK: - Keys
 
-    /// Parses a key. M2 supports a single bare key (an atom).
-    private mutating func parseKey() throws -> String {
-        guard case let .atom(text) = current.kind else {
-            throw error("expected a key", at: current)
+    /// Parses a key: a dotted sequence of bare keys or quoted strings.
+    ///
+    /// The lexer merges a decimal point into a numeric atom (so `3.14` is one
+    /// atom), which is correct in value position. In key position a dot is
+    /// always a separator — a bare key part can never contain a dot — so an
+    /// atom that contains a dot is split back into its parts here.
+    private mutating func parseKey() throws -> [String] {
+        var parts = try parseKeyPartTokens()
+        while current.kind == .dot {
+            advance()
+            parts += try parseKeyPartTokens()
         }
-        advance()
-        return text
+        return parts
+    }
+
+    /// Parses one token of a key into its key-part strings.
+    ///
+    /// A bare-key atom containing a dot is split on the dots (the lexer
+    /// produces one atom for `1.2` or `2002-01-02.2024-01-03`); a quoted
+    /// string is a single part even if it contains dots.
+    private mutating func parseKeyPartTokens() throws -> [String] {
+        switch current.kind {
+        case .atom(let text):
+            advance()
+            if text.contains(".") {
+                return text.split(separator: ".").map(String.init)
+            }
+            return [text]
+        case .basicString(let s):
+            advance()
+            return [s]
+        case .literalString(let s):
+            advance()
+            return [s]
+        default:
+            throw error("expected a key part", at: current)
+        }
     }
 
     // MARK: - Values
 
-    /// Parses a scalar value.
+    /// Parses a value: a scalar, an array, or an inline table.
     private mutating func parseValue() throws -> TOMLValue {
         switch current.kind {
         case .basicString(let s):
@@ -56,9 +111,71 @@ struct Parser {
             let value = try ValueParser.value(from: text)
             advance()
             return value
+        case .leftBracket:
+            return try parseArray()
+        case .leftBrace:
+            return try parseInlineTable()
         default:
             throw error("expected a value", at: current)
         }
+    }
+
+    /// Parses an array: `[ value, value, ... ]`, possibly spanning lines,
+    /// with an optional trailing comma.
+    private mutating func parseArray() throws -> TOMLValue {
+        try expect(.leftBracket)
+        var elements: [TOMLValue] = []
+        if current.kind == .rightBracket {
+            advance()
+            return .array(elements)
+        }
+        while true {
+            let value = try parseValue()
+            elements.append(value)
+            if current.kind == .comma {
+                advance()
+                if current.kind == .rightBracket { break }
+                continue
+            }
+            if current.kind == .rightBracket {
+                break
+            }
+            throw error("expected ',' or ']' in array", at: current)
+        }
+        try expect(.rightBracket)
+        return .array(elements)
+    }
+
+    /// Parses an inline table: `{ key = value, ... }`.
+    ///
+    /// Inline tables are complete when the closing brace is reached; they
+    /// cannot be extended later. Dotted keys are allowed and create nested
+    /// tables, as in the spec example `animal = { type.name = "pug" }`.
+    private mutating func parseInlineTable() throws -> TOMLValue {
+        try expect(.leftBrace)
+        let node = TableNode()
+        node.isInline = true
+        if current.kind == .rightBrace {
+            advance()
+            return node.value
+        }
+        while true {
+            let key = try parseKey()
+            try expect(.equals)
+            let value = try parseValue()
+            try node.set(key: key, value: value, in: node, at: current)
+            if current.kind == .comma {
+                advance()
+                if current.kind == .rightBrace { break }
+                continue
+            }
+            if current.kind == .rightBrace {
+                break
+            }
+            throw error("expected ',' or '}' in inline table", at: current)
+        }
+        try expect(.rightBrace)
+        return node.value
     }
 
     // MARK: - Token helpers

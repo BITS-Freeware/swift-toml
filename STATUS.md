@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M3 (Tables and arrays)
-- **Last done:** M2 complete — every `valid` toml-test scalar case (47 files: integer, float, bool, string, datetime) decodes correctly; tagged-JSON codec added; 52 unit tests pass.
-- **Next step:** M3: parse key/value pairs, dotted keys, standard/inline tables, arrays, arrays of tables, and redefinition rules; run every `valid` case through the decoder harness.
+- **Current milestone:** M4 (Codable support)
+- **Last done:** M3 complete — key/value pairs, dotted keys, standard/inline tables, arrays, arrays of tables and redefinition rules parse; every `valid` toml-test case (208 files) passes through the decoder harness (208/208 exit 0) and the tagged-JSON conformance test (0 failures); 53 unit tests pass.
+- **Next step:** M4: Codable support — `TOMLDocument`/`TOMLValue` conform to `Codable`, `TOMLDecoder`/`TOMLEncoder`, round-trip tests.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -16,3 +16,4 @@
 - 2026-12-01: M0 done — CI green on ubuntu + macos (run 46548082091).
 - 2026-12-01: M1 done — Lexer + 47 unit tests (every token kind, dotted-key vs decimal-point, multi-line strings, escapes, error positions).
 - 2026-12-01: M2 done — scalar parser (int/float/bool/string/datetime) + tagged-JSON codec + 47-case scalar conformance test; fixed exponent sign (3e+2), lowercase t/z, fractional-second normalization, bool-as-string.
+- 2026-12-01: M3 done — table/array parser (dotted keys, standard/inline tables, arrays, arrays of tables, redefinition rules) + 208-case `valid` conformance test (0 failures); fixed key-position dot-splitting (numeric/dotted/quoted keys) without touching value-position floats/dates; 53 unit tests pass, check.sh green.
