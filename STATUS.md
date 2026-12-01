@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M6 (Codable)
-- **Last done:** M5 complete — serializer (`TOML.encode`) emits inline tables; round-trips all 208 valid cases (parse→encode→parse) and the encoder harness (tagged-JSON→encode→parse) passes; 9 encoder unit tests + 2 conformance tests added. 63 tests pass, check.sh green.
-- **Next step:** M6: Codable — `TOMLDecoder`/`TOMLEncoder` with key and date strategies, nested types, optionals, arrays of tables; tests cover each feature incl. clear type-mismatch errors.
+- **Last done:** M6 complete — `TOMLDecoder`/`TOMLEncoder` with key + date strategies, nested types, optionals, arrays of tables, and clear type-mismatch errors. Date strategy returns a `TOMLValue` (`.iso8601` → bare `.dateTime` token, `.formatted`/`.custom` → quoted string); whole-second dates emit the compact `...T07:32:00Z` form. 18 Codable unit tests + conformance; 81 tests pass, check.sh green.
+- **Next step:** M7: Performance and fuzzing — see ROADMAP.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -19,3 +19,4 @@
 - 2026-12-01: M3 done — table/array parser (dotted keys, standard/inline tables, arrays, arrays of tables, redefinition rules) + 208-case `valid` conformance test (0 failures); fixed key-position dot-splitting (numeric/dotted/quoted keys) without touching value-position floats/dates; 53 unit tests pass, check.sh green.
 - 2026-12-01: M4 done — invalid conformance (509/509 rejected with position); added `createdByDottedKey` flag + Rule A (dotted-key table can't be named by a header) + Rule B (dotted key can't descend into a header-defined table); inline-table newlines allowed only inside values (multi-line strings/arrays), trailing comma rejected; `[[`/`]]` must be adjacent. All 208 valid + 509 invalid pass; 54 unit tests pass.
 - 2026-12-01: M5 done — serializer emits inline tables (ADR 0001); round-trip + encoder-harness conformance tests (208 valid each) + 9 encoder unit tests; fixed bare-key ASCII-only and inline-table key quoting. 63 tests pass, check.sh green.
+- 2026-12-01: M6 done — `TOMLDecoder`/`TOMLEncoder` (ADR 0002): key + date strategies, nested types, optionals, arrays of tables, clear type-mismatch errors. Date strategy returns a `TOMLValue` (`.iso8601` → bare date token, `.formatted`/`.custom` → quoted string); whole-second dates emit compact `...T07:32:00Z`. 18 Codable unit tests; 81 tests pass, check.sh green.

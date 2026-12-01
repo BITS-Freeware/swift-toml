@@ -6,7 +6,7 @@ import Foundation
 /// tables (`{ ... }`) rather than `[header]` sections. This is always
 /// semantically equivalent to the parsed value and round-trips exactly,
 /// without the ordering constraints that header sections impose.
-enum TOMLEncoder {
+enum TOMLSerializer {
     /// Serializes a document (a top-level table) to TOML text.
     static func encode(_ value: TOMLValue) throws -> Data {
         guard case .table(let root) = value else {

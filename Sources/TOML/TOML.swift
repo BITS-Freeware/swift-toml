@@ -45,7 +45,7 @@ public enum TOML {
 
     /// Serializes a value to TOML 1.0 text.
     public static func encode(_ value: TOMLValue) throws -> Data {
-        try TOMLEncoder.encode(value)
+        try TOMLSerializer.encode(value)
     }
 
     /// Encodes a value as the tagged JSON used by the toml-test harness.
