@@ -72,6 +72,37 @@ final class LexerTests: XCTestCase {
         )
     }
 
+    func testDateTimeAtomWithOffset() throws {
+        XCTAssertEqual(
+            try kinds("1987-07-05T17:45:56.123+08:00"),
+            [.atom("1987-07-05T17:45:56.123+08:00"), .eof]
+        )
+    }
+
+    func testSpaceSeparatedDateTime() throws {
+        // A space is the date/time separator, not a token gap.
+        XCTAssertEqual(
+            try kinds("1987-07-05 17:45:00Z"),
+            [.atom("1987-07-05 17:45:00Z"), .eof]
+        )
+        XCTAssertEqual(
+            try kinds("1987-07-05 17:45:00"),
+            [.atom("1987-07-05 17:45:00"), .eof]
+        )
+        XCTAssertEqual(
+            try kinds("1987-07-05 17:45:00+08:00"),
+            [.atom("1987-07-05 17:45:00+08:00"), .eof]
+        )
+    }
+
+    func testBareDateAtom() throws {
+        XCTAssertEqual(try kinds("1979-05-27"), [.atom("1979-05-27"), .eof])
+    }
+
+    func testLocalTimeAtom() throws {
+        XCTAssertEqual(try kinds("07:32:00"), [.atom("07:32:00"), .eof])
+    }
+
     func testBooleanAtom() throws {
         XCTAssertEqual(try kinds("true"), [.atom("true"), .eof])
         XCTAssertEqual(try kinds("false"), [.atom("false"), .eof])

@@ -493,7 +493,58 @@ public struct Lexer: Sendable {
                 break
             }
         }
+        // A bare date followed by a space and a time is a single date-time
+        // value (the space is the date/time separator, not a token gap).
+        if isBareDate(s), current == " ", let d = scalarsSafe(1), isDigit(d) {
+            s.append(" ")
+            advance() // consume the space
+            while let t = current {
+                if t == "." {
+                    if isDecimalPoint(in: s) {
+                        s.append(".")
+                        advance()
+                    } else {
+                        break
+                    }
+                } else if isAtomChar(t) {
+                    s.append(Character(t))
+                    advance()
+                } else {
+                    break
+                }
+            }
+        }
+        // A date-time may be followed by an offset (+HH:MM or -HH:MM).
+        if hasDatePart(s), let o = current, (o == "+" || o == "-"),
+            let od = scalarsSafe(1), isDigit(od)
+        {
+            s.append(Character(o))
+            advance()
+            while let t = current, isAtomChar(t) {
+                s.append(Character(t))
+                advance()
+            }
+        }
         return s
+    }
+
+    /// True if `s` is exactly a bare date (YYYY-MM-DD).
+    private func isBareDate(_ s: String) -> Bool {
+        let scal = Array(s.unicodeScalars)
+        guard scal.count == 10 else { return false }
+        guard scal[4] == "-", scal[7] == "-" else { return false }
+        for i in [0, 1, 2, 3, 5, 6, 8, 9] where !isDigit(scal[i]) { return false }
+        return true
+    }
+
+    /// True if `s` starts with a date part (YYYY-MM-DD), i.e. it is a
+    /// date-time (as opposed to a bare time).
+    private func hasDatePart(_ s: String) -> Bool {
+        let scal = Array(s.unicodeScalars)
+        guard scal.count >= 10 else { return false }
+        guard scal[4] == "-", scal[7] == "-" else { return false }
+        for i in [0, 1, 2, 3, 5, 6, 8, 9] where !isDigit(scal[i]) { return false }
+        return true
     }
 
     /// A dot is a decimal point (part of the atom) only when the atom already
