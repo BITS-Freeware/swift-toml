@@ -1,0 +1,15 @@
+Target dependency graph (6 targets)
+Target 'AllExcludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'swift-toml_TOMLTests' in project 'swift-toml'
+➜ Explicit dependency on target 'TOML-product' in project 'swift-toml'
+➜ Explicit dependency on target 'toml-test-decoder-product' in project 'swift-toml'
+➜ Explicit dependency on target 'toml-test-encoder-product' in project 'swift-toml'
+➜ Explicit dependency on target 'TOML' in project 'swift-toml'
+Target 'toml-test-encoder-product' in project 'swift-toml'
+➜ Explicit dependency on target 'TOML' in project 'swift-toml'
+Target 'toml-test-decoder-product' in project 'swift-toml'
+➜ Explicit dependency on target 'TOML' in project 'swift-toml'
+Target 'TOML-product' in project 'swift-toml'
+➜ Explicit dependency on target 'TOML' in project 'swift-toml'
+Target 'TOML' in project 'swift-toml' (no dependencies)
+Target 'swift-toml_TOMLTests' in project 'swift-toml' (no dependencies)

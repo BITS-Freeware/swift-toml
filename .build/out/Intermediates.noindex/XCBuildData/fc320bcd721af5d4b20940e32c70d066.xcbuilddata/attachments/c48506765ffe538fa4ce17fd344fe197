@@ -1,0 +1,39 @@
+{
+  "" : {
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML-primary.dia",
+    "emit-module-dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML-primary-emit-module.dia",
+    "pch" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML-primary.swiftdeps"
+  },
+  "/Users/agent/.hermes/profiles/geist/work/Geist/Sources/TOML/Lexer.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.dia",
+    "index-unit-output-path" : "/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Lexer~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist/work/Geist/Sources/TOML/TOML.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.dia",
+    "index-unit-output-path" : "/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/TOML~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist/work/Geist/Sources/TOML/Token.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.dia",
+    "index-unit-output-path" : "/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist/work/Geist/.build/out/Intermediates.noindex/swift-toml.build/Debug/TOML-t.build/Objects-normal/arm64/Token~partial.swiftmodule"
+  }
+}

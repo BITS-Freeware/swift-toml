@@ -5,11 +5,11 @@
       "name" : "swift-toml",
       "path" : "/Users/agent/.hermes/profiles/geist/work/Geist",
       "projects" : [
-        "4764644743d73427bf2c4b5c5a6fe1ae6e00e8e2d8818b2a178d8cda7b0d2acd",
+        "7191586da9305f81f67313a226a1baf3df9bfc8809e632ec0902117b43551629",
         "4615bedb21b0790f8aa817198d56399605729bbe54e41eaee28124c237d484db"
       ]
     },
-    "signature" : "bb5a08fdf71e6eabab3b4e842e347ff3166e8eb670d29adfcdf9acf8a7d80a11",
+    "signature" : "bf2e4573a8d9a6125a2c8d378a60892c9260307e9a4cc89e5da75391dba9e846",
     "type" : "workspace"
   },
   {
@@ -211,6 +211,14 @@
                 "path" : "ConformanceSmokeTests.swift",
                 "sourceTree" : "<group>",
                 "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist::MAINGROUP::REF_2::REF_1",
+                "name" : "LexerTests.swift",
+                "path" : "LexerTests.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
               }
             ],
             "guid" : "PACKAGE:geist::MAINGROUP::REF_2",
@@ -274,8 +282,24 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:geist::MAINGROUP::REF_7::REF_0",
+                "name" : "Lexer.swift",
+                "path" : "Lexer.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist::MAINGROUP::REF_7::REF_1",
                 "name" : "TOML.swift",
                 "path" : "TOML.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist::MAINGROUP::REF_7::REF_2",
+                "name" : "Token.swift",
+                "path" : "Token.swift",
                 "sourceTree" : "<group>",
                 "type" : "file"
               }
@@ -291,8 +315,24 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:geist::MAINGROUP::REF_8::REF_0",
+                "name" : "Lexer.swift",
+                "path" : "Lexer.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist::MAINGROUP::REF_8::REF_1",
                 "name" : "TOML.swift",
                 "path" : "TOML.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist::MAINGROUP::REF_8::REF_2",
+                "name" : "Token.swift",
+                "path" : "Token.swift",
                 "sourceTree" : "<group>",
                 "type" : "file"
               }
@@ -350,21 +390,21 @@
       "projectIsPackage" : "true",
       "projectName" : "swift-toml",
       "targets" : [
-        "481066486220fe830a0988ca2c549d1ef5b6011de621966f240d6e5f9bea7b0f",
+        "6e3247199d785aa2005ee8da6758694e472253007f9ff32ea483248a2faafeb6",
         "22f0d3db6dc643c359970462ed37081c8060cb5fba287e838df462d63a62a734",
         "362a0c0361cca006dfca1f3a7e871e6b9110892304919761b369b29af9670ea6",
         "4bc584881d4b50c8e7442205c0d21367480380e59500fe3baeb282fde17bf222",
         "ec2c778b03696b81cc0e712e08c8a16e50f8d379f273cecd072d377b2f153a26",
         "1d69a0b187fc12713dc63cd8280463fdbff57345bd4cc793823d00595e154b22",
         "839e6e1b613a5685352b7099712726f149049e51955a72872885cb13f857fadf",
-        "acd4259791b943af42bde0aa7128772ea27b694bf882b06b3dc952d2c53f4262",
-        "7cf307579dff303ab96a1b23779bbb82267e78eef0331e68a26487d0881536d6",
+        "b70e25d8c7256167dd3731dbc67120ca7e6a4d337cba2ba3c47a1aebbf080903",
+        "d89c89d5f361575c1c3fe705e7b96cee51618c96cca86f67bbe686c115388f28",
         "3c61e435e62377802ae8c7748ce5029eba21b13a253a5c6129f04f8deeab7961",
         "33515b6d156299b6b851169ad53fe6fbe0161398c96193c821abe4f28dd9c735",
         "607536f17fd4b9a0ecd142ac2e2a478851a829225a8a957a312d6ab1e6715ece"
       ]
     },
-    "signature" : "4764644743d73427bf2c4b5c5a6fe1ae6e00e8e2d8818b2a178d8cda7b0d2acd",
+    "signature" : "7191586da9305f81f67313a226a1baf3df9bfc8809e632ec0902117b43551629",
     "type" : "project"
   },
   {
@@ -553,6 +593,15 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist::MAINGROUP::REF_2::REF_1",
+              "guid" : "PACKAGE-PRODUCT:geist_TOMLTests.TOMLTests::BUILDPHASE_0::1",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-PRODUCT:geist_TOMLTests.TOMLTests::BUILDPHASE_0",
@@ -617,7 +666,7 @@
       "productTypeIdentifier" : "com.apple.product-type.bundle.unit-test",
       "type" : "standard"
     },
-    "signature" : "481066486220fe830a0988ca2c549d1ef5b6011de621966f240d6e5f9bea7b0f",
+    "signature" : "6e3247199d785aa2005ee8da6758694e472253007f9ff32ea483248a2faafeb6",
     "type" : "target"
   },
   {
@@ -1361,6 +1410,24 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist::MAINGROUP::REF_7::REF_1",
+              "guid" : "PACKAGE-TARGET:TOML::BUILDPHASE_0::1",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist::MAINGROUP::REF_7::REF_2",
+              "guid" : "PACKAGE-TARGET:TOML::BUILDPHASE_0::2",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-TARGET:TOML::BUILDPHASE_0",
@@ -1387,7 +1454,7 @@
       "productTypeIdentifier" : "org.swift.product-type.library.static",
       "type" : "standard"
     },
-    "signature" : "acd4259791b943af42bde0aa7128772ea27b694bf882b06b3dc952d2c53f4262",
+    "signature" : "b70e25d8c7256167dd3731dbc67120ca7e6a4d337cba2ba3c47a1aebbf080903",
     "type" : "target"
   },
   {
@@ -2013,6 +2080,24 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist::MAINGROUP::REF_8::REF_1",
+              "guid" : "PACKAGE-TARGET:TOML-6BBB47C40-dynamic::BUILDPHASE_0::1",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist::MAINGROUP::REF_8::REF_2",
+              "guid" : "PACKAGE-TARGET:TOML-6BBB47C40-dynamic::BUILDPHASE_0::2",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-TARGET:TOML-6BBB47C40-dynamic::BUILDPHASE_0",
@@ -2038,7 +2123,7 @@
       "productTypeIdentifier" : "com.apple.product-type.library.dynamic",
       "type" : "standard"
     },
-    "signature" : "7cf307579dff303ab96a1b23779bbb82267e78eef0331e68a26487d0881536d6",
+    "signature" : "d89c89d5f361575c1c3fe705e7b96cee51618c96cca86f67bbe686c115388f28",
     "type" : "target"
   },
   {
