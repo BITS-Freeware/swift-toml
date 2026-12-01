@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M7 (Performance and fuzzing)
-- **Last done:** M7 complete — `toml-bench` executable (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` (<100 ms gate) and full median modes; runs in release (debug is ~4× slower). Seeded random-document round-trip test (25 seeds + one large tree) added. `check.sh` now builds the benchmark in release and runs `--quick`. Recorded: 65 ms median (Apple M6, release). 83 tests pass, check.sh green.
-- **Next step:** M7 is the last milestone — verify CI green, then swift-toml is done.
+- **Last done:** M7 complete — `toml-bench` (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` + full median modes, run in release (debug ~4× slower). Seeded random-document round-trip test (25 seeds + large tree). `check.sh` builds the benchmark in release and runs `--quick`. 65 ms median (Apple M6, release). The <100 ms gate is scoped to Apple Silicon (ADR 0003): CI runners (Intel macos 218 ms, 2-core ubuntu 304 ms) report but don't gate, since the target is specified for an M-series Mac. 83 tests pass, check.sh green.
+- **Next step:** verify CI green on the ADR 0003 fix, then M8 (docs + v0.1.0 tag).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -21,3 +21,4 @@
 - 2026-12-01: M5 done — serializer emits inline tables (ADR 0001); round-trip + encoder-harness conformance tests (208 valid each) + 9 encoder unit tests; fixed bare-key ASCII-only and inline-table key quoting. 63 tests pass, check.sh green.
 - 2026-12-01: M6 done — `TOMLDecoder`/`TOMLEncoder` (ADR 0002): key + date strategies, nested types, optionals, arrays of tables, clear type-mismatch errors. Date strategy returns a `TOMLValue` (`.iso8601` → bare date token, `.formatted`/`.custom` → quoted string); whole-second dates emit compact `...T07:32:00Z`. 18 Codable unit tests; 81 tests pass, check.sh green.
 - 2026-12-01: M7 done — `toml-bench` (deterministic ~1 MiB doc, seeded SplitMix64) with `--quick` <100 ms gate + full median modes, run in release (debug ~4× slower); seeded random-document round-trip test (25 seeds + large tree). `check.sh` builds the benchmark in release and runs `--quick`. 65 ms median (Apple M6, release); 83 tests pass, check.sh green.
+- 2026-12-01: ADR 0003 — scoped the <100 ms gate to Apple Silicon. CI runners (Intel macos 218 ms, 2-core ubuntu 304 ms) are not M-series Macs, so the hard assertion failed CI; `--quick` now enforces the target only on Apple Silicon and reports (without failing) elsewhere. Recorded CI numbers in docs/PERF.md.
