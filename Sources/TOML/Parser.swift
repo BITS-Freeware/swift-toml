@@ -11,10 +11,40 @@ struct Parser {
     private let root = TableNode()
     /// The table that receives the next key/value pair.
     private var target: TableNode
+    /// The deepest nesting of arrays, inline tables and dotted-key parts
+    /// the parser accepts.
+    private let maxDepth: Int
+    /// Current nesting depth of the value being parsed.
+    private var depth = 0
+    /// Depth of the current table header (its number of key parts).
+    private var headerDepth = 0
 
-    init(tokens: [Token]) {
+    init(tokens: [Token], maxDepth: Int = TOML.defaultMaxDepth) {
         self.tokens = tokens
+        self.maxDepth = maxDepth
         self.target = root
+    }
+
+    /// Throws when `depth` exceeds the nesting limit.
+    private func checkDepth(_ depth: Int, at token: Token) throws {
+        if depth > maxDepth {
+            throw TOMLError(
+                message: "nesting depth exceeds the limit of \(maxDepth)",
+                line: token.line,
+                column: token.column,
+                kind: .limitExceeded
+            )
+        }
+    }
+
+    /// Parses the value of a key whose dotted key has `parts` parts. Each
+    /// extra part nests the value one table deeper.
+    private mutating func parseNestedValue(base: Int, keyParts parts: Int) throws -> TOMLValue {
+        let saved = depth
+        depth = base + parts - 1
+        defer { depth = saved }
+        try checkDepth(depth, at: current)
+        return try parseValue()
     }
 
     /// Parses a whole document into a top-level table.
@@ -45,7 +75,7 @@ struct Parser {
                 if current.line != keyLine {
                     throw error("expected a value on the same line as the key", at: current)
                 }
-                let value = try parseValue()
+                let value = try parseNestedValue(base: headerDepth, keyParts: key.count)
                 try root.set(key: key, value: value, in: target, at: current)
             }
             lastEndLine = tokens[index - 1].endLine
@@ -69,6 +99,7 @@ struct Parser {
             try expect(.leftBracket)
         }
         let key = try parseKey()
+        headerDepth = key.count
         // The closing bracket must be on the same line as the header start.
         if current.kind != .rightBracket || current.line != headerLine {
             throw error("expected ']' to close the table header", at: current)
@@ -106,7 +137,9 @@ struct Parser {
         while current.kind == .dot {
             advance()
             parts += try parseKeyPartTokens()
+            try checkDepth(parts.count, at: current)
         }
+        try checkDepth(parts.count, at: current)
         return parts
     }
 
@@ -164,6 +197,9 @@ struct Parser {
     /// with an optional trailing comma.
     private mutating func parseArray() throws -> TOMLValue {
         try expect(.leftBracket)
+        depth += 1
+        defer { depth -= 1 }
+        try checkDepth(depth, at: tokens[index - 1])
         var elements: [TOMLValue] = []
         if current.kind == .rightBracket {
             advance()
@@ -193,6 +229,9 @@ struct Parser {
     /// tables, as in the spec example `animal = { type.name = "pug" }`.
     private mutating func parseInlineTable() throws -> TOMLValue {
         try expect(.leftBrace)
+        depth += 1
+        defer { depth -= 1 }
+        try checkDepth(depth, at: tokens[index - 1])
         let openLine = tokens[index - 1].line
         let node = TableNode()
         node.isInline = true
@@ -218,7 +257,7 @@ struct Parser {
             if current.line != equalsLine {
                 throw error("newline not allowed in inline table", at: current)
             }
-            let value = try parseValue()
+            let value = try parseNestedValue(base: depth, keyParts: key.count)
             try node.set(key: key, value: value, in: node, at: current)
             let valueEndLine = tokens[index - 1].endLine
             if current.kind == .comma {

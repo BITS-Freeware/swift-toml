@@ -22,16 +22,18 @@ enum TaggedJSON {
     }
 
     /// Builds a JSON-compatible object for a value.
-    private static func jsonValue(for value: TOMLValue) throws -> Any {
+    private static func jsonValue(for value: TOMLValue, depth: Int = 0) throws -> Any {
         switch value {
         case .table(let table):
+            try checkDepth(depth + 1)
             var dict: [String: Any] = [:]
             for (key, v) in table {
-                dict[key] = try jsonValue(for: v)
+                dict[key] = try jsonValue(for: v, depth: depth + 1)
             }
             return dict
         case .array(let array):
-            return try array.map { try jsonValue(for: $0) }
+            try checkDepth(depth + 1)
+            return try array.map { try jsonValue(for: $0, depth: depth + 1) }
         case .string(let s):
             return tag("string", value: s)
         case .integer(let i):
@@ -82,21 +84,32 @@ enum TaggedJSON {
         return try value(from: json)
     }
 
-    private static func value(from json: Any) throws -> TOMLValue {
+    private static func checkDepth(_ depth: Int) throws {
+        if depth > TOML.defaultMaxDepth {
+            throw TOMLError(
+                message: "nesting depth exceeds the limit of \(TOML.defaultMaxDepth)",
+                kind: .limitExceeded
+            )
+        }
+    }
+
+    private static func value(from json: Any, depth: Int = 0) throws -> TOMLValue {
         if let dict = json as? [String: Any] {
             // A tagged scalar.
             if let type = dict["type"] as? String {
                 return try scalar(type: type, dict: dict)
             }
             // A table.
+            try checkDepth(depth + 1)
             var table: [String: TOMLValue] = [:]
             for (key, v) in dict {
-                table[key] = try value(from: v)
+                table[key] = try value(from: v, depth: depth + 1)
             }
             return .table(table)
         }
         if let array = json as? [Any] {
-            return .array(try array.map { try value(from: $0) })
+            try checkDepth(depth + 1)
+            return .array(try array.map { try value(from: $0, depth: depth + 1) })
         }
         throw TOMLError(message: "unexpected tagged JSON value")
     }
