@@ -188,6 +188,8 @@ final class HostileInputTests: XCTestCase {
     func testOffsetHour24IsRejected() {
         XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00+24:00"))
         XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00-24:59"))
+        XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00+24:59"))
+        XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00+23:60"))
         XCTAssertNoThrow(try parse("a=1979-05-27T07:32:00+23:59"))
     }
 
