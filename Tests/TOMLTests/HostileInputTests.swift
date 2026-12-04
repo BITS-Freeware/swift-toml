@@ -264,6 +264,22 @@ final class HostileInputTests: XCTestCase {
         XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(#"{"k":{"type":"float","value":"x"}}"#.utf8)))
     }
 
+    func testTaggedJSONByteOrderMarkEscapesAndStandInCollisions() throws {
+        // Foundation on Apple platforms drops U+FEFF at the start of a JSON
+        // string even when it is escaped, so the decoder must not rely on it.
+        let escaped = Data(#"{"\uFEFFk":{"type":"string","value":"\ufeffv"}}"#.utf8)
+        XCTAssertEqual(try TOML.value(fromTaggedJSON: escaped), .table(["\u{FEFF}k": .string("\u{FEFF}v")]))
+        // An escaped backslash before "ufeff" is plain text.
+        let notEscape = Data(#"{"k":{"type":"string","value":"\\ufeff"}}"#.utf8)
+        XCTAssertEqual(try TOML.value(fromTaggedJSON: notEscape), .table(["k": .string(#"\ufeff"#)]))
+        // Input that already holds the first private-use stand-in keeps it.
+        let both = TOMLValue.table(["k": .string("\u{F0000}\u{FEFF}\u{F0001}"), "\u{FEFF}": .string("\u{FEFF}")])
+        XCTAssertEqual(try TOML.value(fromTaggedJSON: Data(TOML.taggedJSON(both).utf8)), both)
+        // The encoder escapes U+FEFF and control characters and sorts keys.
+        let json = try TOML.taggedJSON(.table(["b": .string("\u{FEFF}\u{1}/"), "a": .bool(true)]))
+        XCTAssertEqual(json, #"{"a":{"type":"bool","value":true},"b":{"type":"string","value":"\ufeff\u0001/"}}"#)
+    }
+
     func testParseAndEncodeStillWorkAsFunctionValues() throws {
         // Source compatibility with 0.1.0, where neither took a limit.
         let parse: (Data) throws -> TOMLValue = TOML.parse
