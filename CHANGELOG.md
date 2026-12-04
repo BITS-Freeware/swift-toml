@@ -31,7 +31,7 @@ to [Semantic Versioning](https://semver.org/).
 - `TOML.defaultMaxDepth`, `TOML.parse(_:maxDepth:)` and
   `TOML.encode(_:maxDepth:)` (the one-argument forms remain, with the
   default limit), and `TOMLError.kind` (`.syntax`, `.limitExceeded`).
-- Hostile-input regression tests; an `NOTICE` for the vendored toml-test
+- Hostile-input regression tests; a `NOTICE` for the vendored toml-test
   data; a Swift 5.10 CI job.
 
 ### Fixed
