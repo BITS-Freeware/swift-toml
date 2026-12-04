@@ -1,0 +1,139 @@
+import Foundation
+import XCTest
+@testable import TOML
+
+/// Regression tests for inputs that used to crash the process or lose data.
+final class HostileInputTests: XCTestCase {
+    private func parse(_ text: String, maxDepth: Int = TOML.defaultMaxDepth) throws -> TOMLValue {
+        try TOML.parse(Data(text.utf8), maxDepth: maxDepth)
+    }
+
+    private func assertLimit(_ text: String, maxDepth: Int = TOML.defaultMaxDepth,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertThrowsError(try parse(text, maxDepth: maxDepth), file: file, line: line) { error in
+            XCTAssertEqual((error as? TOMLError)?.kind, .limitExceeded, file: file, line: line)
+        }
+    }
+
+    // MARK: - Nesting depth
+
+    func testDeeplyNestedArraysThrow() {
+        assertLimit("a=" + String(repeating: "[", count: 100_000) + String(repeating: "]", count: 100_000))
+    }
+
+    func testDeeplyNestedInlineTablesThrow() {
+        assertLimit("a=" + String(repeating: "{a=", count: 100_000) + "1" + String(repeating: "}", count: 100_000))
+    }
+
+    func testHugeDottedHeaderThrows() {
+        assertLimit("[" + Array(repeating: "a", count: 50_000).joined(separator: ".") + "]")
+        assertLimit("[[" + Array(repeating: "a", count: 50_000).joined(separator: ".") + "]]")
+    }
+
+    func testHugeDottedKeyThrows() {
+        assertLimit(Array(repeating: "a", count: 50_000).joined(separator: ".") + " = 1")
+    }
+
+    func testNestingAtLimitIsAcceptedAndOneOverIsRejected() throws {
+        let n = 64
+        let ok = "a=" + String(repeating: "[", count: n) + String(repeating: "]", count: n)
+        _ = try parse(ok, maxDepth: n)
+        let over = "a=" + String(repeating: "[", count: n + 1) + String(repeating: "]", count: n + 1)
+        assertLimit(over, maxDepth: n)
+    }
+
+    func testDottedKeyPartsCountTowardsDepthInsideInlineTables() {
+        // Each level has several key parts; the product must still be bounded.
+        let level = "a.a.a.a.a.a.a.a.a.a = "
+        let n = 40
+        let text = "x = " + String(repeating: "{ " + level, count: n) + "1" + String(repeating: " }", count: n)
+        assertLimit(text, maxDepth: 100)
+    }
+
+    func testDefaultLimitStillAllowsReasonableNesting() throws {
+        let n = 100
+        _ = try parse("a=" + String(repeating: "[", count: n) + String(repeating: "]", count: n))
+    }
+
+    func testEncoderRejectsDeepValue() {
+        var value = TOMLValue.integer(1)
+        for _ in 0..<(TOML.defaultMaxDepth + 10) { value = .array([value]) }
+        XCTAssertThrowsError(try TOML.encode(.table(["a": value]))) { error in
+            XCTAssertEqual((error as? TOMLError)?.kind, .limitExceeded)
+        }
+        var tables = TOMLValue.integer(1)
+        for _ in 0..<(TOML.defaultMaxDepth + 10) { tables = .table(["a": tables]) }
+        XCTAssertThrowsError(try TOML.encode(tables))
+    }
+
+    func testTaggedJSONRejectsDeepDocument() {
+        let n = TOML.defaultMaxDepth + 10
+        let json = String(repeating: "[", count: n) + String(repeating: "]", count: n)
+        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(json.utf8)))
+    }
+
+    // MARK: - Data fidelity
+
+    func testFractionalSecondsKeepFullPrecision() throws {
+        let v = try parse("a=1979-05-27T07:32:00.123456789Z\nb=07:32:00.6\nc=1979-05-27T07:32:00.5")
+        XCTAssertEqual(v, .table([
+            "a": .dateTime("1979-05-27T07:32:00.123456789Z"),
+            "b": .localTime("07:32:00.6"),
+            "c": .localDateTime("1979-05-27T07:32:00.5"),
+        ]))
+        let again = try TOML.parse(TOML.encode(v))
+        XCTAssertEqual(again, v)
+    }
+
+    func testNegativeZeroSurvivesEncoding() throws {
+        let text = String(decoding: try TOML.encode(.table(["a": .float(-0.0)])), as: UTF8.self)
+        XCTAssertEqual(text, "a = -0.0\n")
+        guard case .table(let t) = try TOML.parse(Data(text.utf8)), case .float(let f)? = t["a"] else {
+            return XCTFail("not a float")
+        }
+        XCTAssertEqual(f.sign, .minus)
+        XCTAssertEqual(TOMLSerializer.encodeFloat(0.0), "0.0")
+    }
+
+    func testOutOfRangeFloatsAreRejected() {
+        XCTAssertThrowsError(try parse("a=1e400"))
+        XCTAssertThrowsError(try parse("a=-1e400"))
+        XCTAssertThrowsError(try parse("a=1e-400"))
+        XCTAssertNoThrow(try parse("a=0e-400"))
+        XCTAssertNoThrow(try parse("a=0.0"))
+        XCTAssertNoThrow(try parse("a=5e-324"))
+        XCTAssertNoThrow(try parse("a=inf"))
+    }
+
+    func testOffsetHour24IsRejected() {
+        XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00+24:00"))
+        XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00-24:59"))
+        XCTAssertNoThrow(try parse("a=1979-05-27T07:32:00+23:59"))
+    }
+
+    func testNonASCIIDigitsAreRejected() {
+        XCTAssertThrowsError(try parse("a=١٢٣"))
+        XCTAssertThrowsError(try parse("a=1.٥"))
+        XCTAssertThrowsError(try parse("a=0xＡＢ"))
+        XCTAssertThrowsError(try parse("a=1979-05-27T07:32:00.٥Z"))
+    }
+
+    func testRadixDigitsAreChecked() {
+        XCTAssertEqual(try parse("a=0xDEADbeef"), .table(["a": .integer(0xDEADBEEF)]))
+        XCTAssertThrowsError(try parse("a=0o8"))
+        XCTAssertThrowsError(try parse("a=0b2"))
+        XCTAssertThrowsError(try parse("a=0xG"))
+    }
+
+    func testEmptyInlineTableEncodesCompactly() throws {
+        let text = String(decoding: try TOML.encode(.table(["a": .table([:])])), as: UTF8.self)
+        XCTAssertEqual(text, "a = {}\n")
+        XCTAssertEqual(try TOML.parse(Data(text.utf8)), .table(["a": .table([:])]))
+    }
+
+    func testErrorKindDefaultsToSyntax() {
+        XCTAssertThrowsError(try parse("a=")) { error in
+            XCTAssertEqual((error as? TOMLError)?.kind, .syntax)
+        }
+    }
+}
