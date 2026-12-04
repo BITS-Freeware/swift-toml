@@ -73,6 +73,32 @@ final class HostileInputTests: XCTestCase {
         assertLimit(arrayOfTablesChain(200))
     }
 
+    func testSmallLimitsCountDottedKeysLikeTables() throws {
+        // A dotted key of n parts nests its value n - 1 tables deep, the
+        // same as the equivalent inline tables.
+        XCTAssertEqual(try parse("a = 1", maxDepth: 0), .table(["a": .integer(1)]))
+        assertLimit("a.b = 1", maxDepth: 0)
+        assertLimit("a = {}", maxDepth: 0)
+        assertLimit("[a]", maxDepth: 0)
+        XCTAssertEqual(try parse("a.b = 1", maxDepth: 1), try parse("a = { b = 1 }", maxDepth: 1))
+        assertLimit("a.b.c = 1", maxDepth: 1)
+        assertLimit("a = { b = { c = 1 } }", maxDepth: 1)
+        XCTAssertNoThrow(try parse("[a]\nb = 1", maxDepth: 1))
+        assertLimit("[a]\nb.c = 1", maxDepth: 1)
+        XCTAssertNoThrow(try parse("[a.b]\nc = [1]", maxDepth: Int.max))
+        XCTAssertNoThrow(try TOML.encode(.table(["a": .integer(1)]), maxDepth: 0))
+        let tenParts = Array(repeating: "k", count: 10).joined(separator: ".") + " = 1"
+        XCTAssertNoThrow(try parse(tenParts, maxDepth: 9))
+        assertLimit(tenParts, maxDepth: 8)
+    }
+
+    func testNestingAttackFailsFast() {
+        let start = Date()
+        assertLimit("a=" + String(repeating: "[", count: 1_000_000))
+        assertLimit(String(repeating: "a.", count: 500_000) + "a = 1")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10, "a megabyte of nesting should fail fast")
+    }
+
     func testDefaultLimitStillAllowsReasonableNesting() throws {
         let n = 100
         _ = try parse("a=" + String(repeating: "[", count: n) + String(repeating: "]", count: n))

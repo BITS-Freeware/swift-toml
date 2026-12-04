@@ -137,13 +137,15 @@ struct Parser {
     /// always a separator — a bare key part can never contain a dot — so an
     /// atom that contains a dot is split back into its parts here.
     private mutating func parseKey() throws -> [String] {
+        // An early bound on key length: a key of n parts nests at least
+        // n - 1 tables deep. Callers check the exact depth.
         var parts = try parseKeyPartTokens()
+        try checkDepth(parts.count - 1, at: current)
         while current.kind == .dot {
             advance()
             parts += try parseKeyPartTokens()
-            try checkDepth(parts.count, at: current)
+            try checkDepth(parts.count - 1, at: current)
         }
-        try checkDepth(parts.count, at: current)
         return parts
     }
 
