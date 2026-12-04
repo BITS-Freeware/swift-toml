@@ -14,16 +14,20 @@ public struct Lexer: Sendable {
     private var column = 1
 
     public init(_ data: Data) throws {
+        // A byte order mark is only allowed at the very start, and at most
+        // one. Strip it here rather than relying on Foundation: whether
+        // `String(data:encoding:)` strips a leading BOM differs between
+        // Foundation versions (Swift 5.10 on Linux keeps it).
+        let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+        var body = data
+        if body.starts(with: bom) { body = body.dropFirst(3) }
         // TOML input must be valid UTF-8.
-        guard let text = String(data: data, encoding: .utf8) else {
+        guard let text = String(data: body, encoding: .utf8) else {
             throw TOMLError(message: "input is not valid UTF-8")
         }
         var scalars = Array(text.unicodeScalars)
-        // A byte order mark is only allowed at the very start, and at most
-        // one. Foundation's UTF-8 decode strips exactly one leading BOM, so
-        // if a BOM still remains at the start there were two or more, which
-        // is invalid.
-        if let first = scalars.first, first == Unicode.Scalar(0xFEFF) {
+        // Any BOM left at the start means there were two or more.
+        if body.starts(with: bom) || scalars.first == Unicode.Scalar(0xFEFF) {
             throw TOMLError(
                 message: "multiple byte order marks at start of input",
                 line: 1,
