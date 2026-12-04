@@ -155,14 +155,20 @@ conformance round-trip tests and a seeded random-document fuzz test.
 
 ## Limits and precision
 
-- Nesting depth: arrays, inline tables and dotted-key parts nested deeper
-  than 256 levels make `TOML.parse` throw a `TOMLError` whose `kind` is
-  `.limitExceeded`. Pass `maxDepth:` to `TOML.parse` or `TOML.encode` to change
-  the limit.
+- Nesting depth: values nested deeper than 256 levels (each array, inline
+  table, table header part, array of tables and dotted-key part counts one
+  level) make `TOML.parse` throw a `TOMLError` whose `kind` is
+  `.limitExceeded`. `TOML.encode` and the tagged-JSON codec count the same
+  way, so whatever parses also encodes. Pass `maxDepth:` to `TOML.parse` or
+  `TOML.encode` to change the limit. The default needs about 2.5 MB of stack
+  in a debug build (much less in release), so in debug builds on threads with
+  small stacks, such as 512 KB secondary threads, pass a lower limit.
 - Date-times and times keep every fractional-second digit written in the
   source.
-- A float literal that overflows to infinity (`1e400`) or underflows to zero
-  (`1e-400`) is rejected; write `inf` explicitly if you mean infinity.
+- A float literal that overflows to infinity (`1e400`) is rejected; write
+  `inf` explicitly if you mean infinity. A literal too small to represent
+  (`1e-400`) rounds to the nearest double, a subnormal or a signed zero, as
+  IEEE 754 binary64 conversion does.
 
 ## Performance
 
