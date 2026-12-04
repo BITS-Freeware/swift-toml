@@ -52,23 +52,35 @@ public enum TOML {
     /// The default limit on nesting depth for parsing and encoding.
     public static let defaultMaxDepth = 256
 
+    /// Parses a TOML 1.0 document, with nesting limited to
+    /// `defaultMaxDepth`.
+    public static func parse(_ data: Data) throws -> TOMLValue {
+        try parse(data, maxDepth: defaultMaxDepth)
+    }
+
     /// Parses a TOML 1.0 document.
     ///
     /// - Parameter maxDepth: the deepest nesting of arrays, inline tables
     ///   and dotted-key parts to accept. Deeper input throws a `TOMLError`
     ///   of kind `.limitExceeded` instead of exhausting the stack.
-    public static func parse(_ data: Data, maxDepth: Int = defaultMaxDepth) throws -> TOMLValue {
+    public static func parse(_ data: Data, maxDepth: Int) throws -> TOMLValue {
         var lexer = try Lexer(data)
         let tokens = try lexer.tokenize()
         var parser = Parser(tokens: tokens, maxDepth: maxDepth)
         return try parser.parseDocument()
     }
 
+    /// Serializes a value to TOML 1.0 text, with nesting limited to
+    /// `defaultMaxDepth`.
+    public static func encode(_ value: TOMLValue) throws -> Data {
+        try encode(value, maxDepth: defaultMaxDepth)
+    }
+
     /// Serializes a value to TOML 1.0 text.
     ///
     /// - Parameter maxDepth: the deepest nesting to emit; deeper values
     ///   throw a `TOMLError` of kind `.limitExceeded`.
-    public static func encode(_ value: TOMLValue, maxDepth: Int = defaultMaxDepth) throws -> Data {
+    public static func encode(_ value: TOMLValue, maxDepth: Int) throws -> Data {
         try TOMLSerializer.encode(value, maxDepth: maxDepth)
     }
 

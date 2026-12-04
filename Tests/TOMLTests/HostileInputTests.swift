@@ -262,6 +262,13 @@ final class HostileInputTests: XCTestCase {
         XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(#"{"k":{"type":"float","value":"x"}}"#.utf8)))
     }
 
+    func testParseAndEncodeStillWorkAsFunctionValues() throws {
+        // Source compatibility with 0.1.0, where neither took a limit.
+        let parse: (Data) throws -> TOMLValue = TOML.parse
+        let encode: (TOMLValue) throws -> Data = TOML.encode
+        XCTAssertEqual(try parse(encode(.table(["a": .integer(1)]))), .table(["a": .integer(1)]))
+    }
+
     func testErrorKindDefaultsToSyntax() {
         XCTAssertThrowsError(try parse("a=")) { error in
             XCTAssertEqual((error as? TOMLError)?.kind, .syntax)
