@@ -50,6 +50,29 @@ final class HostileInputTests: XCTestCase {
         assertLimit(text, maxDepth: 100)
     }
 
+    /// Builds `[[a]]`, `[[a.a]]`, ... `levels` deep. Each level nests an
+    /// array and a table, so the value tree is `2 * levels` deep.
+    private func arrayOfTablesChain(_ levels: Int) -> String {
+        var doc = ""
+        var key: [String] = []
+        for _ in 0..<levels {
+            key.append("a")
+            doc += "[[" + key.joined(separator: ".") + "]]\n"
+        }
+        return doc
+    }
+
+    func testArraysOfTablesCountTowardsDepth() throws {
+        // Within the limit: parses, and the result encodes at the same limit.
+        let ok = try parse(arrayOfTablesChain(TOML.defaultMaxDepth / 2))
+        XCTAssertEqual(try TOML.parse(TOML.encode(ok)), ok)
+        _ = try TOML.taggedJSON(ok)
+        // One table level more is one level too deep for the encoder, so the
+        // parser must reject it too.
+        assertLimit(arrayOfTablesChain(TOML.defaultMaxDepth / 2) + "[a" + String(repeating: ".a", count: TOML.defaultMaxDepth / 2 - 1) + ".b]")
+        assertLimit(arrayOfTablesChain(200))
+    }
+
     func testDefaultLimitStillAllowsReasonableNesting() throws {
         let n = 100
         _ = try parse("a=" + String(repeating: "[", count: n) + String(repeating: "]", count: n))
@@ -70,6 +93,14 @@ final class HostileInputTests: XCTestCase {
         let n = TOML.defaultMaxDepth + 10
         let json = String(repeating: "[", count: n) + String(repeating: "]", count: n)
         XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(json.utf8)))
+        // The document root does not count, as in the serializer.
+        let m = TOML.defaultMaxDepth
+        let atLimit = "{\"a\":" + String(repeating: "[", count: m) + String(repeating: "]", count: m) + "}"
+        let value = try? TOML.value(fromTaggedJSON: Data(atLimit.utf8))
+        XCTAssertNotNil(value)
+        if let value { XCTAssertNoThrow(try TOML.encode(value)) }
+        let over = "{\"a\":" + String(repeating: "[", count: m + 1) + String(repeating: "]", count: m + 1) + "}"
+        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(over.utf8)))
     }
 
     // MARK: - Data fidelity

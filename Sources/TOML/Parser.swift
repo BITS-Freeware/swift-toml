@@ -16,7 +16,8 @@ struct Parser {
     private let maxDepth: Int
     /// Current nesting depth of the value being parsed.
     private var depth = 0
-    /// Depth of the current table header (its number of key parts).
+    /// Depth of the table that the current header names, counting each
+    /// table and each array of tables on the path to it.
     private var headerDepth = 0
 
     init(tokens: [Token], maxDepth: Int = TOML.defaultMaxDepth) {
@@ -99,7 +100,6 @@ struct Parser {
             try expect(.leftBracket)
         }
         let key = try parseKey()
-        headerDepth = key.count
         // The closing bracket must be on the same line as the header start.
         if current.kind != .rightBracket || current.line != headerLine {
             throw error("expected ']' to close the table header", at: current)
@@ -122,6 +122,10 @@ struct Parser {
         } else {
             target = try root.defineTable(key: key, at: current)
         }
+        // Arrays of tables on the path nest the table deeper than its key
+        // parts alone, and the encoder counts them, so the parser does too.
+        headerDepth = target.depth
+        try checkDepth(headerDepth, at: firstBracket)
     }
 
     // MARK: - Keys

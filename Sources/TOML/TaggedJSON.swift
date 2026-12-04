@@ -21,18 +21,19 @@ enum TaggedJSON {
         return text
     }
 
-    /// Builds a JSON-compatible object for a value.
+    /// Builds a JSON-compatible object for a value. `depth` is the value's
+    /// nesting level, with the document root at 0, as the serializer counts.
     private static func jsonValue(for value: TOMLValue, depth: Int = 0) throws -> Any {
         switch value {
         case .table(let table):
-            try checkDepth(depth + 1)
+            try checkDepth(depth)
             var dict: [String: Any] = [:]
             for (key, v) in table {
                 dict[key] = try jsonValue(for: v, depth: depth + 1)
             }
             return dict
         case .array(let array):
-            try checkDepth(depth + 1)
+            try checkDepth(depth)
             return try array.map { try jsonValue(for: $0, depth: depth + 1) }
         case .string(let s):
             return tag("string", value: s)
@@ -93,6 +94,8 @@ enum TaggedJSON {
         }
     }
 
+    /// Builds a value from parsed JSON. `depth` is the value's nesting
+    /// level, with the document root at 0, as the serializer counts.
     private static func value(from json: Any, depth: Int = 0) throws -> TOMLValue {
         if let dict = json as? [String: Any] {
             // A tagged scalar.
@@ -100,7 +103,7 @@ enum TaggedJSON {
                 return try scalar(type: type, dict: dict)
             }
             // A table.
-            try checkDepth(depth + 1)
+            try checkDepth(depth)
             var table: [String: TOMLValue] = [:]
             for (key, v) in dict {
                 table[key] = try value(from: v, depth: depth + 1)
@@ -108,7 +111,7 @@ enum TaggedJSON {
             return .table(table)
         }
         if let array = json as? [Any] {
-            try checkDepth(depth + 1)
+            try checkDepth(depth)
             return .array(try array.map { try value(from: $0, depth: depth + 1) })
         }
         throw TOMLError(message: "unexpected tagged JSON value")
