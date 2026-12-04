@@ -4,6 +4,39 @@ All notable changes to swift-toml are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres
 to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- `TOML.parse` no longer crashes on deeply nested input (arrays, inline
+  tables, long dotted keys or headers). Nesting deeper than `maxDepth`
+  (default 256) throws a `TOMLError` with `kind == .limitExceeded`.
+  `TOML.encode` and the tagged-JSON codec apply the same limit.
+
+### Changed
+
+- Behavior change: date-times and times keep all fractional-second digits as
+  written; they were previously padded or truncated to three digits.
+- Behavior change: float literals that overflow (`1e400`) or underflow
+  (`1e-400`) are rejected instead of becoming infinity or zero.
+- Behavior change: an offset hour of 24 (`+24:00`) is rejected.
+- The encoder writes an empty table as `{}` instead of `{  }`.
+- `toml-bench`, `toml-test-decoder` and `toml-test-encoder` are no longer
+  package products (the targets remain), so they are not built for clients.
+
+### Added
+
+- `TOML.defaultMaxDepth`, the `maxDepth:` parameter on `TOML.parse` and
+  `TOML.encode`, and `TOMLError.kind` (`.syntax`, `.limitExceeded`).
+- Hostile-input regression tests; an `NOTICE` for the vendored toml-test
+  data; a Swift 5.10 CI job.
+
+### Fixed
+
+- The encoder keeps the sign of `-0.0`.
+- Number scanning only accepts ASCII digits and checks digits per radix.
+- README links to the correct toml-test repository.
+
 ## [0.1.0] - 2026-12-01
 
 First release. A dependency-free TOML 1.0 parser and serializer for Swift,

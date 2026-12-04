@@ -1,7 +1,7 @@
 # swift-toml
 
 A TOML 1.0 parser and serializer for Swift, with no dependencies, that passes
-the official [`toml-test`](https://github.com/BurntSushi/toml-test) conformance
+the official [`toml-test`](https://github.com/toml-lang/toml-test) conformance
 suite. Works on macOS, iOS and Linux.
 
 Status: v0.1.0. See `ROADMAP.md` and `STATUS.md`. License: MIT.
@@ -152,6 +152,17 @@ decoder.keyDecodingStrategy = .convertAllKeysToLowercase
 `parse` then `encode` is stable: a document that parses also re-serializes to
 a document that parses to the same `TOMLValue` tree. This is exercised by the
 conformance round-trip tests and a seeded random-document fuzz test.
+
+## Limits and precision
+
+- Nesting depth: arrays, inline tables and dotted-key parts nested deeper
+  than 256 levels make `TOML.parse` throw a `TOMLError` whose `kind` is
+  `.limitExceeded`. Pass `maxDepth:` to `TOML.parse` or `TOML.encode` to change
+  the limit.
+- Date-times and times keep every fractional-second digit written in the
+  source.
+- A float literal that overflows to infinity (`1e400`) or underflows to zero
+  (`1e-400`) is rejected; write `inf` explicitly if you mean infinity.
 
 ## Performance
 

@@ -1,0 +1,4 @@
+The test cases in this directory come from the toml-test project
+(https://github.com/toml-lang/toml-test), which is distributed under the MIT
+License. The copyright notice and permission notice of that license apply to
+these files; see the LICENSE file in the upstream repository for the full text.
