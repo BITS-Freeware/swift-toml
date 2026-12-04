@@ -82,7 +82,7 @@ enum ValueParser {
             default: isRadixDigit = { $0 == 0x30 || $0 == 0x31 }
             }
             guard validDigitRun(digits, isDigit: isRadixDigit) else { return nil }
-            let cleaned = digits.replacingOccurrences(of: "_", with: "")
+            let cleaned = withoutUnderscores(digits)
             guard let v = Int64(cleaned, radix: radix) else { return nil }
             return .integer(v)
         }
@@ -102,7 +102,7 @@ enum ValueParser {
 
         // Integer part: a valid digit run with no leading zero (except "0").
         guard validDigitRun(intPart, isDigit: isASCIIDigit) else { return nil }
-        let intCleaned = intPart.replacingOccurrences(of: "_", with: "")
+        let intCleaned = withoutUnderscores(intPart)
         if intCleaned.count > 1, intCleaned.first == "0" { return nil }
 
         // Fractional part: a valid digit run (at least one digit).
@@ -118,7 +118,7 @@ enum ValueParser {
         }
 
         let isFloat = fracPart != nil || expPart != nil
-        let cleaned = atom.replacingOccurrences(of: "_", with: "")
+        let cleaned = withoutUnderscores(atom)
         if isFloat {
             guard let v = Double(cleaned) else { return nil }
             // Reject a finite literal that overflows to infinity. A literal
@@ -150,6 +150,12 @@ enum ValueParser {
     // MARK: - Dates and times
 
     private static func isASCIIDigit(_ c: UInt8) -> Bool { c >= 0x30 && c <= 0x39 }
+
+    /// Removes digit-separating underscores (a byte filter; Foundation's
+    /// `replacingOccurrences` is several times slower on long atoms).
+    private static func withoutUnderscores(_ s: String) -> String {
+        String(decoding: s.utf8.filter { $0 != 0x5F }, as: UTF8.self)
+    }
 
     /// Parses a date/time atom. Returns `nil` if the atom is not a date or
     /// time.
