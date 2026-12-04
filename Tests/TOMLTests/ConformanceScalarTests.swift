@@ -81,10 +81,10 @@ final class ConformanceScalarTests: XCTestCase {
             if x.isInfinite && y.isInfinite { return x.sign == y.sign }
             return abs(x - y) <= tolerance
         case (.bool(let x), .bool(let y)): return x == y
-        case (.dateTime(let x), .dateTime(let y)): return x == y
-        case (.localDateTime(let x), .localDateTime(let y)): return x == y
+        case (.dateTime(let x), .dateTime(let y)): return normalizeFraction(x) == normalizeFraction(y)
+        case (.localDateTime(let x), .localDateTime(let y)): return normalizeFraction(x) == normalizeFraction(y)
         case (.localDate(let x), .localDate(let y)): return x == y
-        case (.localTime(let x), .localTime(let y)): return x == y
+        case (.localTime(let x), .localTime(let y)): return normalizeFraction(x) == normalizeFraction(y)
         case (.array(let x), .array(let y)):
             guard x.count == y.count else { return false }
             return zip(x, y).allSatisfy { equal($0, $1, tolerance: tolerance) }
@@ -98,5 +98,17 @@ final class ConformanceScalarTests: XCTestCase {
         default:
             return false
         }
+    }
+
+    /// Pads or truncates fractional seconds to three digits, the precision
+    /// at which the toml-test suite compares datetimes. The library itself
+    /// keeps full precision.
+    static func normalizeFraction(_ text: String) -> String {
+        guard let dot = text.firstIndex(of: ".") else { return text }
+        var end = text.index(after: dot)
+        while end < text.endIndex, text[end].isASCII, text[end].isNumber { end = text.index(after: end) }
+        var digits = String(text[text.index(after: dot)..<end].prefix(3))
+        while digits.count < 3 { digits += "0" }
+        return String(text[..<dot]) + "." + digits + String(text[end...])
     }
 }
