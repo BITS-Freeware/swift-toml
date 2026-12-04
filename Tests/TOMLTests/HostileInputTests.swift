@@ -175,7 +175,7 @@ final class HostileInputTests: XCTestCase {
         XCTAssertEqual(try float("5e-324"), .leastNonzeroMagnitude)
         XCTAssertEqual(try float("4.9406564584124654e-324"), .leastNonzeroMagnitude)
         XCTAssertEqual(try float("2.5e-324"), .leastNonzeroMagnitude)
-        XCTAssertEqual(try float("1e-310"), 1e-310)
+        XCTAssertEqual(try float("1e-310"), Double("1e-310"))
         let zero = try XCTUnwrap(try float("1e-400"))
         XCTAssertEqual(zero, 0)
         XCTAssertEqual(zero.sign, .plus)
