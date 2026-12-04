@@ -9,9 +9,6 @@ let package = Package(
     ],
     products: [
         .library(name: "TOML", targets: ["TOML"]),
-        .executable(name: "toml-test-decoder", targets: ["toml-test-decoder"]),
-        .executable(name: "toml-test-encoder", targets: ["toml-test-encoder"]),
-        .executable(name: "toml-bench", targets: ["toml-bench"]),
     ],
     targets: [
         .target(name: "TOML"),
