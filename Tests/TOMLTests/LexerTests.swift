@@ -271,6 +271,11 @@ final class LexerTests: XCTestCase {
         XCTAssertEqual(toks[0].kind, .atom("key"))
     }
 
+    func testDoubleBOMIsAnError() throws {
+        let twoBOMs = Data([0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF]) + Data("key = 1".utf8)
+        XCTAssertThrowsError(try Lexer(twoBOMs))
+    }
+
     func testBOMNotAtStartIsAnError() throws {
         let bomMid = Data("key = \u{FEFF}".utf8)
         assertError({

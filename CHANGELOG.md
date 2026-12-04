@@ -4,6 +4,59 @@ All notable changes to swift-toml are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres
 to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- `TOML.parse` no longer crashes on deeply nested input (arrays, inline
+  tables, long dotted keys or headers). Nesting deeper than `maxDepth`
+  (default 256) throws a `TOMLError` with `kind == .limitExceeded`.
+  `TOML.encode` and the tagged-JSON codec apply the same limit.
+
+### Changed
+
+- Behavior change: date-times and times keep all fractional-second digits as
+  written; they were previously padded or truncated to three digits.
+- Behavior change: float literals that overflow (`1e400`) are rejected
+  instead of becoming infinity. Literals too small to represent (`1e-400`)
+  still round to the nearest double (a subnormal or a signed zero), as
+  IEEE 754 binary64 conversion does.
+- Behavior change: an offset hour of 24 (`+24:00`) is rejected.
+- The encoder writes an empty table as `{}` instead of `{  }`.
+- `toml-bench`, `toml-test-decoder` and `toml-test-encoder` are no longer
+  package products (the targets remain), so they are not built for clients.
+
+### Added
+
+- `TOML.defaultMaxDepth`, `TOML.parse(_:maxDepth:)` and
+  `TOML.encode(_:maxDepth:)` (the one-argument forms remain, with the
+  default limit), and `TOMLError.kind` (`.syntax`, `.limitExceeded`).
+- Hostile-input regression tests; a `NOTICE` for the vendored toml-test
+  data; a Swift 5.10 CI job.
+
+### Fixed
+
+- `TOMLEncoder` no longer crashes with a stack overflow when a value holds
+  an `Int8`, `Int16`, `Int32`, `UInt8`, `UInt16` or `UInt32`, and throws
+  instead of trapping for a `UInt64` or `UInt` above `Int64.max`.
+- `TOMLDecoder` throws instead of returning infinity when a finite float is
+  too large for `Float`.
+- `TOMLDecoder` hands dates to the formatters with exactly three
+  fractional digits (truncated), now that values keep every digit.
+- A signed float with a signed exponent (`-1e+5`, `+1.5E+5`) parsed as an
+  error. The encoder writes large negative floats this way, so values such
+  as `-1.5e300` did not survive an encode and parse.
+- The encoder keeps the sign of `-0.0`.
+- The tagged-JSON codec writes `-0.0` as `"-0"` (as toml-test expects),
+  keeps a U+FEFF at the start of a string or key (some Foundation versions
+  dropped it), and rejects a malformed float instead of reading it as NaN.
+- Behavior change: the encoder refuses date and time values whose text is
+  not a valid TOML value of that kind (it wrote the text verbatim, so a
+  value built in code could corrupt the document), and writes valid ones in
+  canonical form (`T` and `Z` upper case).
+- Number scanning only accepts ASCII digits and checks digits per radix.
+- README links to the correct toml-test repository.
+
 ## [0.1.0] - 2026-12-01
 
 First release. A dependency-free TOML 1.0 parser and serializer for Swift,

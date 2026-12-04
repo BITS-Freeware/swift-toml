@@ -33,6 +33,10 @@ final class TableNode {
     private(set) var isArrayOfTables = false
     /// The elements of this array of tables, in order.
     private(set) var elements: [TableNode] = []
+    /// How deeply this node nests in the document's value tree: the root is
+    /// 0, and each table or array of tables adds one level, as does each
+    /// element of an array of tables.
+    private(set) var depth = 0
 
     init() {}
 
@@ -170,16 +174,12 @@ final class TableNode {
                             line: token.line, column: token.column
                         )
                     }
-                    let element = TableNode()
-                    existing.elements.append(element)
-                    return element
+                    return existing.appendElement()
                 }
                 let array = TableNode()
                 array.isArrayOfTables = true
-                let element = TableNode()
-                array.elements.append(element)
                 node.addChild(part, node: array)
-                return element
+                return array.appendElement()
             }
             node = try descend(node, part, at: token)
         }
@@ -227,8 +227,17 @@ final class TableNode {
         addChild(key, node: node)
     }
 
+    /// Appends a new table to this array of tables.
+    private func appendElement() -> TableNode {
+        let element = TableNode()
+        element.depth = depth + 1
+        elements.append(element)
+        return element
+    }
+
     /// Adds a child that is a table node.
     private func addChild(_ key: String, node: TableNode) {
+        node.depth = depth + 1
         if children[key] == nil {
             order.append(key)
         }

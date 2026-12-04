@@ -1,7 +1,7 @@
 # swift-toml
 
 A TOML 1.0 parser and serializer for Swift, with no dependencies, that passes
-the official [`toml-test`](https://github.com/BurntSushi/toml-test) conformance
+the official [`toml-test`](https://github.com/toml-lang/toml-test) conformance
 suite. Works on macOS, iOS and Linux.
 
 Status: v0.1.0. See `ROADMAP.md` and `STATUS.md`. License: MIT.
@@ -152,6 +152,23 @@ decoder.keyDecodingStrategy = .convertAllKeysToLowercase
 `parse` then `encode` is stable: a document that parses also re-serializes to
 a document that parses to the same `TOMLValue` tree. This is exercised by the
 conformance round-trip tests and a seeded random-document fuzz test.
+
+## Limits and precision
+
+- Nesting depth: values nested deeper than 256 levels (each array, inline
+  table, table header part, array of tables and dotted-key part counts one
+  level) make `TOML.parse` throw a `TOMLError` whose `kind` is
+  `.limitExceeded`. `TOML.encode` and the tagged-JSON codec count the same
+  way, so whatever parses also encodes. Pass `maxDepth:` to `TOML.parse` or
+  `TOML.encode` to change the limit. The default needs about 2.5 MB of stack
+  in a debug build (much less in release), so in debug builds on threads with
+  small stacks, such as 512 KB secondary threads, pass a lower limit.
+- Date-times and times keep every fractional-second digit written in the
+  source.
+- A float literal that overflows to infinity (`1e400`) is rejected; write
+  `inf` explicitly if you mean infinity. A literal too small to represent
+  (`1e-400`) rounds to the nearest double, a subnormal or a signed zero, as
+  IEEE 754 binary64 conversion does.
 
 ## Performance
 
