@@ -209,6 +209,19 @@ final class HostileInputTests: XCTestCase {
         XCTAssertEqual(text, "a = 1979-05-27T07:32:00.25Z\nb = 07:32:00.123456\n")
     }
 
+    func testSignedFloatsWithExplicitExponentSign() throws {
+        XCTAssertEqual(try float("-1e+5"), -1e5)
+        XCTAssertEqual(try float("+1.5E+5"), 1.5e5)
+        XCTAssertEqual(try float("-2E-2"), -2e-2)
+        XCTAssertEqual(try parse("a = [-1e+5, +2e+0]"), .table(["a": .array([.float(-1e5), .float(2)])]))
+        XCTAssertThrowsError(try parse("a = -1e+"))
+        XCTAssertThrowsError(try parse("a = -1e++5"))
+        XCTAssertThrowsError(try parse("a = -e+5"))
+        // The encoder writes large negative floats this way.
+        let big = TOMLValue.table(["a": .float(-1.5e300)])
+        XCTAssertEqual(try TOML.parse(TOML.encode(big)), big)
+    }
+
     func testErrorKindDefaultsToSyntax() {
         XCTAssertThrowsError(try parse("a=")) { error in
             XCTAssertEqual((error as? TOMLError)?.kind, .syntax)

@@ -42,6 +42,9 @@ to [Semantic Versioning](https://semver.org/).
   too large for `Float`.
 - `TOMLDecoder` hands dates to the formatters with exactly three
   fractional digits (truncated), now that values keep every digit.
+- A signed float with a signed exponent (`-1e+5`, `+1.5E+5`) parsed as an
+  error. The encoder writes large negative floats this way, so values such
+  as `-1.5e300` did not survive an encode and parse.
 - The encoder keeps the sign of `-0.0`.
 - Behavior change: the encoder refuses date and time values whose text is
   not a valid TOML value of that kind (it wrote the text verbatim, so a

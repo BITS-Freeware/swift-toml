@@ -523,6 +523,10 @@ public struct Lexer: Sendable {
                 } else {
                     break
                 }
+            } else if (d == "+" || d == "-") && isExponentSignContext(s) {
+                // The exponent's own sign, as in -1e+5.
+                s.append(Character(d))
+                advance()
             } else if isAtomChar(d) {
                 s.append(Character(d))
                 advance()
