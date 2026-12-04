@@ -118,7 +118,9 @@ final class HostileInputTests: XCTestCase {
     func testTaggedJSONRejectsDeepDocument() {
         let n = TOML.defaultMaxDepth + 10
         let json = String(repeating: "[", count: n) + String(repeating: "]", count: n)
-        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(json.utf8)))
+        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(json.utf8))) { error in
+            XCTAssertEqual((error as? TOMLError)?.kind, .limitExceeded)
+        }
         // The document root does not count, as in the serializer.
         let m = TOML.defaultMaxDepth
         let atLimit = "{\"a\":" + String(repeating: "[", count: m) + String(repeating: "]", count: m) + "}"
@@ -126,7 +128,9 @@ final class HostileInputTests: XCTestCase {
         XCTAssertNotNil(value)
         if let value { XCTAssertNoThrow(try TOML.encode(value)) }
         let over = "{\"a\":" + String(repeating: "[", count: m + 1) + String(repeating: "]", count: m + 1) + "}"
-        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(over.utf8)))
+        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(over.utf8))) { error in
+            XCTAssertEqual((error as? TOMLError)?.kind, .limitExceeded)
+        }
     }
 
     // MARK: - Data fidelity
