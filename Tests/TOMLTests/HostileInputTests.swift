@@ -129,11 +129,34 @@ final class HostileInputTests: XCTestCase {
     func testOutOfRangeFloatsAreRejected() {
         XCTAssertThrowsError(try parse("a=1e400"))
         XCTAssertThrowsError(try parse("a=-1e400"))
-        XCTAssertThrowsError(try parse("a=1e-400"))
+        XCTAssertThrowsError(try parse("a=1.7976931348623159e308"))
         XCTAssertNoThrow(try parse("a=0e-400"))
         XCTAssertNoThrow(try parse("a=0.0"))
-        XCTAssertNoThrow(try parse("a=5e-324"))
         XCTAssertNoThrow(try parse("a=inf"))
+    }
+
+    private func float(_ text: String) throws -> Double? {
+        guard case .table(let t) = try parse("a=" + text), case .float(let f)? = t["a"] else { return nil }
+        return f
+    }
+
+    /// TOML floats are IEEE 754 binary64, whose decimal conversion rounds a
+    /// literal too small to represent to the nearest double: a subnormal
+    /// or a zero of the same sign. Only overflow to infinity is rejected.
+    func testTinyFloatsRoundToNearestDouble() throws {
+        XCTAssertEqual(try float("1.7976931348623157e308"), .greatestFiniteMagnitude)
+        XCTAssertEqual(try float("2.2250738585072014e-308"), .leastNormalMagnitude)
+        XCTAssertEqual(try float("5e-324"), .leastNonzeroMagnitude)
+        XCTAssertEqual(try float("4.9406564584124654e-324"), .leastNonzeroMagnitude)
+        XCTAssertEqual(try float("2.5e-324"), .leastNonzeroMagnitude)
+        XCTAssertEqual(try float("1e-310"), 1e-310)
+        let zero = try XCTUnwrap(try float("1e-400"))
+        XCTAssertEqual(zero, 0)
+        XCTAssertEqual(zero.sign, .plus)
+        let negativeZero = try XCTUnwrap(try float("-1e-400"))
+        XCTAssertEqual(negativeZero, 0)
+        XCTAssertEqual(negativeZero.sign, .minus)
+        XCTAssertEqual(try float("2.4e-324"), 0)
     }
 
     func testOffsetHour24IsRejected() {

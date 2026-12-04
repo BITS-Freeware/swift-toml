@@ -121,10 +121,10 @@ enum ValueParser {
         let cleaned = atom.replacingOccurrences(of: "_", with: "")
         if isFloat {
             guard let v = Double(cleaned) else { return nil }
-            // Reject literals that overflow to infinity or underflow to
-            // zero: the value is not representable as a finite double.
+            // Reject a finite literal that overflows to infinity. A literal
+            // too small to represent rounds to the nearest double (a
+            // subnormal or a signed zero), as IEEE 754 conversion does.
             if v.isInfinite { return nil }
-            if v == 0, hasNonZeroMantissaDigit(body) { return nil }
             return .float(v)
         }
         if let v = Int64(cleaned) { return .integer(v) }
@@ -150,15 +150,6 @@ enum ValueParser {
     // MARK: - Dates and times
 
     private static func isASCIIDigit(_ c: UInt8) -> Bool { c >= 0x30 && c <= 0x39 }
-
-    /// True when the digits before any exponent include a non-zero digit.
-    private static func hasNonZeroMantissaDigit(_ body: String) -> Bool {
-        for c in body.utf8 {
-            if c == 0x65 || c == 0x45 { return false }
-            if c >= 0x31 && c <= 0x39 { return true }
-        }
-        return false
-    }
 
     /// Parses a date/time atom. Returns `nil` if the atom is not a date or
     /// time.

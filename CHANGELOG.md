@@ -17,8 +17,10 @@ to [Semantic Versioning](https://semver.org/).
 
 - Behavior change: date-times and times keep all fractional-second digits as
   written; they were previously padded or truncated to three digits.
-- Behavior change: float literals that overflow (`1e400`) or underflow
-  (`1e-400`) are rejected instead of becoming infinity or zero.
+- Behavior change: float literals that overflow (`1e400`) are rejected
+  instead of becoming infinity. Literals too small to represent (`1e-400`)
+  still round to the nearest double (a subnormal or a signed zero), as
+  IEEE 754 binary64 conversion does.
 - Behavior change: an offset hour of 24 (`+24:00`) is rejected.
 - The encoder writes an empty table as `{}` instead of `{  }`.
 - `toml-bench`, `toml-test-decoder` and `toml-test-encoder` are no longer
