@@ -35,6 +35,13 @@ to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `TOMLEncoder` no longer crashes with a stack overflow when a value holds
+  an `Int8`, `Int16`, `Int32`, `UInt8`, `UInt16` or `UInt32`, and throws
+  instead of trapping for a `UInt64` or `UInt` above `Int64.max`.
+- `TOMLDecoder` throws instead of returning infinity when a finite float is
+  too large for `Float`.
+- `TOMLDecoder` hands dates to the formatters with exactly three
+  fractional digits (truncated), now that values keep every digit.
 - The encoder keeps the sign of `-0.0`.
 - Behavior change: the encoder refuses date and time values whose text is
   not a valid TOML value of that kind (it wrote the text verbatim, so a
