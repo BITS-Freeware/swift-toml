@@ -185,6 +185,30 @@ final class HostileInputTests: XCTestCase {
         XCTAssertEqual(try TOML.parse(Data(text.utf8)), .table(["a": .table([:])]))
     }
 
+    func testEncoderRefusesInvalidDateTimeText() {
+        let bad: [TOMLValue] = [
+            .localDate("2024-01-01\n[injected]\nx = 1"),
+            .dateTime("not a date"),
+            .dateTime("1979-05-27T07:32:00"),
+            .localDateTime("1979-05-27T07:32:00Z"),
+            .localDate("07:32:00"),
+            .localTime("25:00:00"),
+            .localTime("07:32:00.5 # x"),
+            .dateTime("10000-01-01T00:00:00Z"),
+        ]
+        for value in bad {
+            XCTAssertThrowsError(try TOML.encode(.table(["a": value])), "\(value)")
+        }
+    }
+
+    func testEncoderWritesDateTimesInCanonicalForm() throws {
+        let text = String(decoding: try TOML.encode(.table([
+            "a": .dateTime("1979-05-27 07:32:00.25z"),
+            "b": .localTime("07:32:00.123456"),
+        ])), as: UTF8.self)
+        XCTAssertEqual(text, "a = 1979-05-27T07:32:00.25Z\nb = 07:32:00.123456\n")
+    }
+
     func testErrorKindDefaultsToSyntax() {
         XCTAssertThrowsError(try parse("a=")) { error in
             XCTAssertEqual((error as? TOMLError)?.kind, .syntax)

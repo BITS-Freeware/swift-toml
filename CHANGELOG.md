@@ -36,6 +36,10 @@ to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The encoder keeps the sign of `-0.0`.
+- Behavior change: the encoder refuses date and time values whose text is
+  not a valid TOML value of that kind (it wrote the text verbatim, so a
+  value built in code could corrupt the document), and writes valid ones in
+  canonical form (`T` and `Z` upper case).
 - Number scanning only accepts ASCII digits and checks digits per radix.
 - README links to the correct toml-test repository.
 

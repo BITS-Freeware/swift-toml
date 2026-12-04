@@ -32,14 +32,27 @@ enum TOMLSerializer {
         case .bool(let b):
             return b ? "true" : "false"
         case .dateTime(let s), .localDateTime(let s), .localDate(let s), .localTime(let s):
-            // The parser stores these in canonical form; emit verbatim.
-            return s
+            return try encodeDateTime(value, text: s)
         case .array(let arr):
             try checkDepth(depth + 1, maxDepth)
             let items = try arr.map { try encodeValue($0, depth: depth + 1, maxDepth: maxDepth) }
             return "[" + items.joined(separator: ", ") + "]"
         case .table(let table):
             return try encodeInlineTable(table, depth: depth, maxDepth: maxDepth)
+        }
+    }
+
+    /// Emits a date or time in canonical form. The text of a value built in
+    /// code is not checked anywhere else, and written verbatim it could
+    /// corrupt the document or add keys, so text that is not a valid TOML
+    /// value of the same kind throws.
+    private static func encodeDateTime(_ value: TOMLValue, text: String) throws -> String {
+        switch (value, try? ValueParser.value(from: text)) {
+        case (.dateTime, .dateTime(let s)?), (.localDateTime, .localDateTime(let s)?),
+             (.localDate, .localDate(let s)?), (.localTime, .localTime(let s)?):
+            return s
+        default:
+            throw TOMLError(message: "invalid date or time value \(text.debugDescription)")
         }
     }
 
