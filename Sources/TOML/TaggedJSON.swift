@@ -15,7 +15,7 @@ enum TaggedJSON {
             withJSONObject: json,
             options: [.sortedKeys, .withoutEscapingSlashes]
         )
-        guard let text = String(data: data, encoding: .utf8) else {
+        guard let text = String(data: escapingByteOrderMarks(data, from: 0), encoding: .utf8) else {
             throw TOMLError(message: "failed to encode tagged JSON")
         }
         return text
@@ -66,10 +66,33 @@ enum TaggedJSON {
         if f.isNaN { return "nan" }
         if f == .infinity { return "inf" }
         if f == -.infinity { return "-inf" }
+        if f == 0 { return f.sign == .minus ? "-0" : "0" }
         if f == f.rounded() && abs(f) < 1e15 {
             return String(Int64(f))
         }
         return String(f)
+    }
+
+    /// Replaces each raw U+FEFF at or after byte `start` with the escape
+    /// `\ufeff`. Some Foundation versions drop a byte order mark at the
+    /// start of every JSON string they read; the escape is read as written.
+    /// U+FEFF can only appear inside a string, so the JSON is unchanged.
+    private static func escapingByteOrderMarks(_ data: Data, from start: Int) -> Data {
+        let bytes = [UInt8](data)
+        let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.count)
+        var i = 0
+        while i < bytes.count {
+            if i >= start, i + 2 < bytes.count, bytes[i] == bom[0], bytes[i + 1] == bom[1], bytes[i + 2] == bom[2] {
+                out += Array("\\ufeff".utf8)
+                i += 3
+            } else {
+                out.append(bytes[i])
+                i += 1
+            }
+        }
+        return Data(out)
     }
 
     // MARK: - Decoding
@@ -77,8 +100,9 @@ enum TaggedJSON {
     /// Decodes a value from tagged JSON data.
     static func decode(_ data: Data) throws -> TOMLValue {
         let options: JSONSerialization.ReadingOptions = [.fragmentsAllowed]
+        // A byte order mark at the very start belongs to the document.
         guard let json = try? JSONSerialization.jsonObject(
-            with: data, options: options
+            with: escapingByteOrderMarks(data, from: 1), options: options
         ) else {
             throw TOMLError(message: "invalid tagged JSON")
         }
@@ -126,8 +150,8 @@ enum TaggedJSON {
             guard let s = dict["value"] as? String, let i = Int64(s) else { throw bad() }
             return .integer(i)
         case "float":
-            guard let s = dict["value"] as? String else { throw bad() }
-            return .float(parseFloatString(s))
+            guard let s = dict["value"] as? String, let f = parseFloatString(s) else { throw bad() }
+            return .float(f)
         case "bool":
             // The toml-test harness stores booleans as the strings "true"/
             // "false"; accept a JSON boolean too for robustness.
@@ -155,12 +179,17 @@ enum TaggedJSON {
         }
     }
 
-    private static func parseFloatString(_ s: String) -> Double {
+    private static func parseFloatString(_ s: String) -> Double? {
         switch s {
-        case "inf", "infinity": return .infinity
+        case "inf", "+inf", "infinity": return .infinity
         case "-inf", "-infinity": return -.infinity
-        case "nan": return .nan
-        default: return Double(s) ?? .nan
+        case "nan", "+nan", "-nan": return .nan
+        default:
+            // Only plain decimal numbers; Double(_:) also reads hex and
+            // other spellings.
+            guard s.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || [0x2B, 0x2D, 0x2E, 0x45, 0x65].contains($0) })
+            else { return nil }
+            return Double(s)
         }
     }
 

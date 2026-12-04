@@ -222,6 +222,20 @@ final class HostileInputTests: XCTestCase {
         XCTAssertEqual(try TOML.parse(TOML.encode(big)), big)
     }
 
+    func testTaggedJSONKeepsNegativeZeroAndByteOrderMarks() throws {
+        let value = TOMLValue.table(["\u{FEFF}k": .string("\u{FEFF}v"), "z": .float(-0.0)])
+        let json = try TOML.taggedJSON(value)
+        XCTAssertTrue(json.contains(#"{"type":"float","value":"-0"}"#), json)
+        let back = try TOML.value(fromTaggedJSON: Data(json.utf8))
+        XCTAssertEqual(back, value)
+        guard case .table(let t) = back, case .float(let z)? = t["z"] else { return XCTFail("no float") }
+        XCTAssertEqual(z.sign, .minus)
+        // A raw byte order mark inside a JSON string is part of the string.
+        let raw = Data(#"{"k":{"type":"string","value":""#.utf8) + Data([0xEF, 0xBB, 0xBF]) + Data(#"v"}}"#.utf8)
+        XCTAssertEqual(try TOML.value(fromTaggedJSON: raw), .table(["k": .string("\u{FEFF}v")]))
+        XCTAssertThrowsError(try TOML.value(fromTaggedJSON: Data(#"{"k":{"type":"float","value":"x"}}"#.utf8)))
+    }
+
     func testErrorKindDefaultsToSyntax() {
         XCTAssertThrowsError(try parse("a=")) { error in
             XCTAssertEqual((error as? TOMLError)?.kind, .syntax)

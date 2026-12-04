@@ -46,6 +46,9 @@ to [Semantic Versioning](https://semver.org/).
   error. The encoder writes large negative floats this way, so values such
   as `-1.5e300` did not survive an encode and parse.
 - The encoder keeps the sign of `-0.0`.
+- The tagged-JSON codec writes `-0.0` as `"-0"` (as toml-test expects),
+  keeps a U+FEFF at the start of a string or key (some Foundation versions
+  dropped it), and rejects a malformed float instead of reading it as NaN.
 - Behavior change: the encoder refuses date and time values whose text is
   not a valid TOML value of that kind (it wrote the text verbatim, so a
   value built in code could corrupt the document), and writes valid ones in
