@@ -1,4 +1,4 @@
-# 0003 — Serializer emits inline tables, not header sections
+# 0001 — Serializer emits inline tables, not header sections
 
 ## Context
 

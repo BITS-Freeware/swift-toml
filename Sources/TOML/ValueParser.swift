@@ -75,8 +75,14 @@ enum ValueParser {
             default: return nil
             }
             let digits = String(body.dropFirst(prefixLen))
-            guard validDigitRun(digits, isDigit: { $0.isHexDigit }) else { return nil }
-            let cleaned = digits.replacingOccurrences(of: "_", with: "")
+            let isRadixDigit: (UInt8) -> Bool
+            switch radix {
+            case 16: isRadixDigit = { isASCIIDigit($0) || ($0 | 0x20 >= 0x61 && $0 | 0x20 <= 0x66) }
+            case 8: isRadixDigit = { $0 >= 0x30 && $0 <= 0x37 }
+            default: isRadixDigit = { $0 == 0x30 || $0 == 0x31 }
+            }
+            guard validDigitRun(digits, isDigit: isRadixDigit) else { return nil }
+            let cleaned = withoutUnderscores(digits)
             guard let v = Int64(cleaned, radix: radix) else { return nil }
             return .integer(v)
         }
@@ -95,27 +101,31 @@ enum ValueParser {
         }
 
         // Integer part: a valid digit run with no leading zero (except "0").
-        guard validDigitRun(intPart, isDigit: { $0.isNumber }) else { return nil }
-        let intCleaned = intPart.replacingOccurrences(of: "_", with: "")
+        guard validDigitRun(intPart, isDigit: isASCIIDigit) else { return nil }
+        let intCleaned = withoutUnderscores(intPart)
         if intCleaned.count > 1, intCleaned.first == "0" { return nil }
 
         // Fractional part: a valid digit run (at least one digit).
         if let frac = fracPart {
-            guard validDigitRun(frac, isDigit: { $0.isNumber }) else { return nil }
+            guard validDigitRun(frac, isDigit: isASCIIDigit) else { return nil }
         }
 
         // Exponent: optional sign then a valid digit run.
         if let exp = expPart {
             var e = exp
             if let s = e.first, s == "+" || s == "-" { e = String(e.dropFirst()) }
-            guard validDigitRun(e, isDigit: { $0.isNumber }) else { return nil }
+            guard validDigitRun(e, isDigit: isASCIIDigit) else { return nil }
         }
 
         let isFloat = fracPart != nil || expPart != nil
-        let cleaned = atom.replacingOccurrences(of: "_", with: "")
+        let cleaned = withoutUnderscores(atom)
         if isFloat {
-            if let v = Double(cleaned) { return .float(v) }
-            return nil
+            guard let v = Double(cleaned) else { return nil }
+            // Reject a finite literal that overflows to infinity. A literal
+            // too small to represent rounds to the nearest double (a
+            // subnormal or a signed zero), as IEEE 754 conversion does.
+            if v.isInfinite { return nil }
+            return .float(v)
         }
         if let v = Int64(cleaned) { return .integer(v) }
         return nil
@@ -123,11 +133,11 @@ enum ValueParser {
 
     /// Validates a digit run that may contain underscores. Underscores are
     /// allowed only between two digits (never at the ends, never doubled).
-    private static func validDigitRun(_ s: String, isDigit: (Character) -> Bool) -> Bool {
-        let chars = Array(s)
+    private static func validDigitRun(_ s: String, isDigit: (UInt8) -> Bool) -> Bool {
+        let chars = Array(s.utf8)
         guard !chars.isEmpty, isDigit(chars[0]), isDigit(chars[chars.count - 1]) else { return false }
         for (i, c) in chars.enumerated() {
-            if c == "_" {
+            if c == 0x5F {
                 guard i > 0, i < chars.count - 1 else { return false }
                 guard isDigit(chars[i - 1]), isDigit(chars[i + 1]) else { return false }
             } else {
@@ -138,6 +148,14 @@ enum ValueParser {
     }
 
     // MARK: - Dates and times
+
+    private static func isASCIIDigit(_ c: UInt8) -> Bool { c >= 0x30 && c <= 0x39 }
+
+    /// Removes digit-separating underscores (a byte filter; Foundation's
+    /// `replacingOccurrences` is several times slower on long atoms).
+    private static func withoutUnderscores(_ s: String) -> String {
+        String(decoding: s.utf8.filter { $0 != 0x5F }, as: UTF8.self)
+    }
 
     /// Parses a date/time atom. Returns `nil` if the atom is not a date or
     /// time.
@@ -154,7 +172,6 @@ enum ValueParser {
         // Offset date-time: YYYY-MM-DDTHH:MM:SS[.frac](Z|±HH:MM)
         if let (date, time, offset) = splitDateTime(normalized) {
             guard validDate(date), validTime(time) else { return nil }
-            let time = normalizeFraction(time)
             if let offset {
                 guard validOffset(offset) else { return nil }
                 // Canonical: uppercase T, uppercase Z, offset as-is.
@@ -172,7 +189,7 @@ enum ValueParser {
 
         // Local time: HH:MM:SS[.frac]
         if validTime(s) {
-            return .localTime(normalizeFraction(s))
+            return .localTime(s)
         }
 
         return nil
@@ -199,7 +216,7 @@ enum ValueParser {
                 continue
             }
             if inFraction {
-                if c.isNumber {
+                if c.isASCII, c.isNumber {
                     i = s.index(after: i)
                     continue
                 } else {
@@ -223,18 +240,6 @@ enum ValueParser {
     private static func canonicalOffset(_ offset: String) -> String {
         if offset == "Z" || offset == "z" { return "Z" }
         return offset
-    }
-
-    /// Pads or truncates the fractional-seconds part of a time to exactly
-    /// three digits, matching the toml-test harness normalization
-    /// (e.g. "17:45:56.6" → "17:45:56.600").
-    private static func normalizeFraction(_ time: String) -> String {
-        guard let dot = time.firstIndex(of: ".") else { return time }
-        let base = String(time[..<dot])
-        let frac = Array(time[time.index(after: dot)...].unicodeScalars)
-        var digits = frac.prefix(3).map(Character.init)
-        while digits.count < 3 { digits.append("0") }
-        return base + "." + String(digits)
     }
 
     // MARK: - Validation
@@ -282,7 +287,7 @@ enum ValueParser {
         (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
     }
 
-    /// Validates a timezone offset: "Z"/"z" or "±HH:MM" with hour 00-24 and
+    /// Validates a timezone offset: "Z"/"z" or "±HH:MM" with hour 00-23 and
     /// minute 00-59.
     private static func validOffset(_ s: String) -> Bool {
         if s == "Z" || s == "z" { return true }
@@ -291,7 +296,7 @@ enum ValueParser {
         for i in [1, 2, 4, 5] where !isDigit(scal[i]) { return false }
         let hour = Int(String(scal[1...2].map(Character.init)))!
         let minute = Int(String(scal[4...5].map(Character.init)))!
-        return hour <= 24 && minute <= 59
+        return hour <= 23 && minute <= 59
     }
 
     private static func isDigit(_ c: Unicode.Scalar) -> Bool {

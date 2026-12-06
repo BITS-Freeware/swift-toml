@@ -422,7 +422,13 @@ struct TOMLSingleValueContainer: SingleValueDecodingContainer {
     }
 
     func decode(_ type: Float.Type) throws -> Float {
-        Float(try float())
+        let d = try float()
+        let f = Float(d)
+        // A finite value beyond Float's range would silently become infinity.
+        if f.isInfinite && d.isFinite {
+            throw context.mismatch(expected: "Float", found: "float \(d)")
+        }
+        return f
     }
 
     func decode(_ type: Double.Type) throws -> Double {
@@ -506,8 +512,11 @@ extension TOMLDecoder.DateDecodingStrategy {
 
 enum TOMLDateParsing {
     /// Parses any of the four TOML date forms under the default strategy.
-    static func iso8601(kind: String, string: String, at path: String) throws -> Date {
-        let bad = TOMLError(message: "cannot parse date \"\(string)\" at \(path)")
+    static func iso8601(kind: String, string original: String, at path: String) throws -> Date {
+        let bad = TOMLError(message: "cannot parse date \"\(original)\" at \(path)")
+        // Values keep every fractional digit as written; the formatters
+        // read milliseconds, so hand them exactly three digits.
+        let string = millisecondFraction(original)
         switch kind {
         case "datetime":
             // Offset date-time: RFC 3339 with an explicit offset.
@@ -546,6 +555,17 @@ enum TOMLDateParsing {
         default:
             throw bad
         }
+    }
+
+    /// Pads or truncates (never rounds, as TOML requires) the fractional
+    /// seconds of a date or time to exactly three digits.
+    static func millisecondFraction(_ text: String) -> String {
+        guard let dot = text.firstIndex(of: ".") else { return text }
+        let start = text.index(after: dot)
+        let end = text[start...].firstIndex { !("0"..."9").contains($0) } ?? text.endIndex
+        var digits = String(text[start..<end].prefix(3))
+        while digits.count < 3 { digits += "0" }
+        return String(text[..<start]) + digits + String(text[end...])
     }
 
     static func formatted(format: String, string: String, at path: String) throws -> Date {

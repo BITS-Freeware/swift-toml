@@ -2,7 +2,7 @@
 
 Source: https://github.com/toml-lang/toml-test
 Upstream commit: 96fd088448ec0f4d9f061c730ed7854399c46faf (main branch, 2026-11-30)
-License: MIT (see upstream LICENSE)
+License: MIT (see upstream LICENSE; `NOTICE` in this directory records it)
 
 This directory contains the TOML 1.0.0 conformance cases from the upstream
 `tests/` tree, selected by the upstream manifest `tests/files-toml-1.0.0`

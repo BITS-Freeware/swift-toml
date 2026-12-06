@@ -398,7 +398,7 @@ struct TOMLSingleValueEncodingContainer: SingleValueEncodingContainer {
     }
 
     func encode(_ value: UInt64) throws {
-        context.slot.value = .integer(Int64(value))
+        context.slot.value = .integer(try signed(value))
     }
 
     func encode(_ value: Int64) throws {
@@ -417,8 +417,26 @@ struct TOMLSingleValueEncodingContainer: SingleValueEncodingContainer {
         context.slot.value = .integer(Int64(value))
     }
 
+    // Every fixed-width integer needs its own overload: without one, the
+    // generic `encode<T>` above witnesses the requirement, and the
+    // integer's own `encode(to:)` calls back into it forever.
+    func encode(_ value: Int8) throws { context.slot.value = .integer(Int64(value)) }
+    func encode(_ value: Int16) throws { context.slot.value = .integer(Int64(value)) }
+    func encode(_ value: Int32) throws { context.slot.value = .integer(Int64(value)) }
+    func encode(_ value: UInt8) throws { context.slot.value = .integer(Int64(value)) }
+    func encode(_ value: UInt16) throws { context.slot.value = .integer(Int64(value)) }
+    func encode(_ value: UInt32) throws { context.slot.value = .integer(Int64(value)) }
+
     func encode(_ value: UInt) throws {
-        context.slot.value = .integer(Int64(value))
+        context.slot.value = .integer(try signed(value))
+    }
+
+    /// TOML integers are signed 64-bit; larger unsigned values throw.
+    private func signed<T: BinaryInteger>(_ value: T) throws -> Int64 {
+        guard let i = Int64(exactly: value) else {
+            throw TOMLError(message: "integer \(value) does not fit in a 64-bit signed TOML integer")
+        }
+        return i
     }
 
     func encode(_ value: Date) throws {
