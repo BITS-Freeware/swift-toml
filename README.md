@@ -4,7 +4,7 @@ A TOML 1.0 parser and serializer for Swift, with no dependencies, that passes
 the official [`toml-test`](https://github.com/toml-lang/toml-test) conformance
 suite. Works on macOS, iOS and Linux.
 
-Status: v0.1.0. See `ROADMAP.md` and `STATUS.md`. License: MIT.
+Status: v0.2.0. See `ROADMAP.md` and `STATUS.md`. License: MIT.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BITS-Freeware/swift-toml.git", from: "0.1.0")
+    .package(url: "https://github.com/BITS-Freeware/swift-toml.git", from: "0.2.0")
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [.product(name: "TOML", package: "swift-toml")])
