@@ -8,7 +8,6 @@
 ## Needs the Maintainer
 
 - Decide whether to stop re-exporting Foundation (`@_exported import Foundation`, ADR 0004). Removing it is source-breaking for clients that rely on `import TOML` alone.
-- Add the upstream toml-test LICENSE text next to the vendored data (a NOTICE naming the project and MIT license is there for now).
 - Decide whether `Lexer`, `Token` and `TokenKind` should stay public (generic names), and whether to adopt Swift 6 language mode.
 - Decide whether the encoder should emit `[[table]]` headers for arrays of tables instead of inline tables (ADR 0001).
 - Make `TOMLEncoder`/`TOMLDecoder` `Sendable`: they hold custom-strategy closures, so this needs `@Sendable` closure types (source-breaking).
