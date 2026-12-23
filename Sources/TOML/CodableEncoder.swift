@@ -29,10 +29,10 @@ public struct TOMLEncoder {
 
     /// Encodes `value` and serializes it as a TOML document.
     public func encode<T: Encodable>(_ value: T) throws -> Data {
-        let slot = TOMLValueSlot()
-        let context = TOMLEncodingContext(encoder: self, slot: slot, keyPath: [])
-        try value.encode(to: context)
-        guard let v = slot.value else {
+        let root = TOMLEncodingNode()
+        let context = TOMLEncodingContext(encoder: self, node: root, keyPath: [])
+        try context.encode(value)
+        guard let v = try root.value(at: []) else {
             throw TOMLError(message: "encoded value produced no output")
         }
         guard case .table = v else {
@@ -42,36 +42,101 @@ public struct TOMLEncoder {
     }
 }
 
-// MARK: - Value slot
+// MARK: - Encoding tree
 
-/// A mutable slot that a container writes its `TOMLValue` into.
-final class TOMLValueSlot {
-    var value: TOMLValue?
-    /// Called after the value is set, so a parent can merge it into its own
-    /// table.
-    var onCommit: ((TOMLValue?) -> Void)?
+/// A mutable node of the tree that the containers write into.
+///
+/// Containers hold a reference to the node they fill, so a nested container
+/// can be written to at any time and in any order, and adding an element
+/// never copies the elements already there. `value(at:)` turns the finished
+/// tree into a `TOMLValue`.
+final class TOMLEncodingNode {
+    enum Content {
+        /// Nothing was encoded, or the encoded value was nil.
+        case none
+        case value(TOMLValue)
+        case table
+        case array
+    }
+
+    private(set) var content: Content = .none
+    private var children: [String: TOMLEncodingNode] = [:]
+    private(set) var elements: [TOMLEncodingNode] = []
+
+    func set(_ value: TOMLValue?) {
+        content = value.map(Content.value) ?? .none
+    }
+
+    /// Makes this node a table. A container requested twice shares its
+    /// contents, as `Encoder` requires.
+    func becomeTable() {
+        if case .table = content { return }
+        content = .table
+    }
+
+    func becomeArray() {
+        if case .array = content { return }
+        content = .array
+    }
+
+    /// The node for `key`, new unless `reusing` finds one already there.
+    func child(_ key: String, reusing: Bool = false) -> TOMLEncodingNode {
+        if reusing, let existing = children[key] { return existing }
+        let node = TOMLEncodingNode()
+        children[key] = node
+        return node
+    }
+
+    func removeChild(_ key: String) {
+        children[key] = nil
+    }
+
+    func append() -> TOMLEncodingNode {
+        let node = TOMLEncodingNode()
+        elements.append(node)
+        return node
+    }
+
+    /// The finished value, or nil when nothing was encoded. TOML has no
+    /// null: a table leaves out a key without a value, and an array cannot
+    /// hold such an element, so that throws.
+    func value(at path: [String]) throws -> TOMLValue? {
+        switch content {
+        case .none:
+            return nil
+        case .value(let value):
+            return value
+        case .table:
+            var table: [String: TOMLValue] = [:]
+            table.reserveCapacity(children.count)
+            for (key, node) in children {
+                table[key] = try node.value(at: path + [key])
+            }
+            return .table(table)
+        case .array:
+            return .array(try elements.enumerated().map { index, node in
+                guard let value = try node.value(at: path + ["[\(index)]"]) else {
+                    let place = path.isEmpty ? "root" : path.joined(separator: ".")
+                    throw TOMLError(message: "no value encoded at index \(index) in \(place)")
+                }
+                return value
+            })
+        }
+    }
 }
 
 // MARK: - Encoder context
 
-/// The `Encoder` handed to `Encodable` types.
+/// The `Encoder` handed to `Encodable` types. It writes into one node.
 final class TOMLEncodingContext: Encoder {
     let encoder: TOMLEncoder
-    let slot: TOMLValueSlot
+    let node: TOMLEncodingNode
     let keyPath: [String]
-    /// When set (super encoding), containers reuse this storage so super
-    /// keys merge into the same table/array.
-    var keyedStorage: TOMLKeyedStorage?
-    var unkeyedStorage: TOMLUnkeyedStorage?
 
-    init(encoder: TOMLEncoder, slot: TOMLValueSlot, keyPath: [String]) {
+    init(encoder: TOMLEncoder, node: TOMLEncodingNode, keyPath: [String]) {
         self.encoder = encoder
-        self.slot = slot
+        self.node = node
         self.keyPath = keyPath
-    }
-
-    var pathDescription: String {
-        keyPath.isEmpty ? "root" : keyPath.joined(separator: ".")
     }
 
     var codingPath: [CodingKey] {
@@ -82,22 +147,26 @@ final class TOMLEncodingContext: Encoder {
         [:]
     }
 
-    func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
-        if let existing = keyedStorage {
-            return KeyedEncodingContainer(TOMLKeyedEncodingContainer<Key>(storage: existing))
+    /// Encodes a value into this context's node.
+    ///
+    /// `Date` and `URL` are intercepted: their own `encode(to:)` would write
+    /// a number of seconds and a table, not a TOML date and a string.
+    func encode<T: Encodable>(_ value: T) throws {
+        if let date = value as? Date, T.self == Date.self {
+            node.set(try encoder.dateEncodingStrategy.encode(date))
+        } else if let url = value as? URL, T.self == URL.self {
+            node.set(.string(url.absoluteString))
+        } else {
+            try value.encode(to: self)
         }
-        let storage = TOMLKeyedStorage(encoder: encoder, keyPath: keyPath, slot: slot)
-        keyedStorage = storage
-        return KeyedEncodingContainer(TOMLKeyedEncodingContainer<Key>(storage: storage))
+    }
+
+    func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
+        KeyedEncodingContainer(TOMLKeyedEncodingContainer<Key>(context: self))
     }
 
     func unkeyedContainer() -> UnkeyedEncodingContainer {
-        if let existing = unkeyedStorage {
-            return TOMLUnkeyedEncodingContainer(storage: existing)
-        }
-        let storage = TOMLUnkeyedStorage(encoder: encoder, keyPath: keyPath, slot: slot)
-        unkeyedStorage = storage
-        return TOMLUnkeyedEncodingContainer(storage: storage)
+        TOMLUnkeyedEncodingContainer(context: self)
     }
 
     func singleValueContainer() -> SingleValueEncodingContainer {
@@ -105,81 +174,40 @@ final class TOMLEncodingContext: Encoder {
     }
 }
 
-// MARK: - Keyed storage
+// MARK: - Keyed container
 
-/// Class-based storage for a keyed container. Nested (super) containers
-/// share the same storage so their keys merge into the same table.
-final class TOMLKeyedStorage {
-    var table: [String: TOMLValue] = [:]
-    let encoder: TOMLEncoder
-    let keyPath: [String]
-    let slot: TOMLValueSlot
+struct TOMLKeyedEncodingContainer<Key: CodingKey>: KeyedEncodingContainerProtocol {
+    let context: TOMLEncodingContext
 
-    init(encoder: TOMLEncoder, keyPath: [String], slot: TOMLValueSlot) {
-        self.encoder = encoder
-        self.keyPath = keyPath
-        self.slot = slot
+    init(context: TOMLEncodingContext) {
+        self.context = context
+        context.node.becomeTable()
     }
 
-    var pathDescription: String {
-        keyPath.isEmpty ? "root" : keyPath.joined(separator: ".")
-    }
+    var codingPath: [CodingKey] { context.codingPath }
 
-    func commit() {
-        slot.value = .table(table)
-        slot.onCommit?(slot.value)
-    }
-
-    func set<T: Encodable>(_ value: T, forKey key: CodingKey) throws {
-        // The standard library's `Date` conformance is compiled against the
-        // `SingleValueEncodingContainer` protocol, so `Date.encode(to:)`
-        // dispatches through the generic witness and, without the private
-        // Foundation `userInfo` flag, falls back to encoding a `Double`
-        // timestamp. Intercept `Date` here and encode the TOML date value.
-        if T.self == Date.self {
-            table[keyName(key)] = try encoder.dateEncodingStrategy.encode(value as! Date)
-            commit()
-            return
-        }
-        let childSlot = TOMLValueSlot()
-        let child = TOMLEncodingContext(
-            encoder: encoder, slot: childSlot, keyPath: keyPath + [key.stringValue]
-        )
-        try value.encode(to: child)
-        guard let v = childSlot.value else {
-            throw TOMLError(message: "no value encoded for key \"\(key.stringValue)\" at \(pathDescription)")
-        }
-        table[keyName(key)] = v
-        commit()
-    }
-
-    func keyName(_ key: CodingKey) -> String {
-        switch encoder.keyEncodingStrategy {
+    private func keyName(_ key: CodingKey) -> String {
+        switch context.encoder.keyEncodingStrategy {
         case .useDefaultKeys: return key.stringValue
         case .convertAllKeysToUppercase: return key.stringValue.uppercased()
         }
     }
-}
 
-struct TOMLKeyedEncodingContainer<Key: CodingKey>: KeyedEncodingContainerProtocol {
-    let storage: TOMLKeyedStorage
-
-    var codingPath: [CodingKey] {
-        storage.keyPath.map { TOMLKey(stringValue: $0) }
-    }
-
-    var userInfo: [CodingUserInfoKey: Any] {
-        [:]
+    private func child(_ key: Key, reusing: Bool = false) -> TOMLEncodingContext {
+        TOMLEncodingContext(
+            encoder: context.encoder,
+            node: context.node.child(keyName(key), reusing: reusing),
+            keyPath: context.keyPath + [key.stringValue]
+        )
     }
 
     func encode<T: Encodable>(_ value: T, forKey key: Key) throws {
-        try storage.set(value, forKey: key)
+        try child(key).encode(value)
     }
 
     func encodeNil(forKey key: Key) throws {
         // TOML has no null: omit the key.
-        storage.table[storage.keyName(key)] = nil
-        storage.commit()
+        context.node.removeChild(keyName(key))
     }
 
     func encodeIfPresent<T: Encodable>(_ value: T?, forKey key: Key) throws {
@@ -191,144 +219,63 @@ struct TOMLKeyedEncodingContainer<Key: CodingKey>: KeyedEncodingContainerProtoco
         keyedBy type: NestedKey.Type,
         forKey key: Key
     ) -> KeyedEncodingContainer<NestedKey> {
-        // Super keys merge into the same table.
-        KeyedEncodingContainer(TOMLKeyedEncodingContainer<NestedKey>(storage: storage))
+        child(key, reusing: true).container(keyedBy: type)
     }
 
     func nestedUnkeyedContainer(forKey key: Key) -> UnkeyedEncodingContainer {
-        let childSlot = TOMLValueSlot()
-        let childPath = storage.keyPath + [key.stringValue]
-        let childStorage = TOMLUnkeyedStorage(encoder: storage.encoder, keyPath: childPath, slot: childSlot)
-        // Merge the child array into the parent table when it commits.
-        let parent = storage
-        childSlot.onCommit = { [weak parent] v in
-            guard let parent, let v else { return }
-            parent.table[key.stringValue] = v
-            parent.commit()
-        }
-        return TOMLUnkeyedEncodingContainer(storage: childStorage)
+        child(key, reusing: true).unkeyedContainer()
     }
 
+    /// Super keys merge into this table, as `TOMLDecoder` reads them.
     func superEncoder() -> Encoder {
-        let ctx = TOMLEncodingContext(encoder: storage.encoder, slot: storage.slot, keyPath: storage.keyPath)
-        ctx.keyedStorage = storage
-        return ctx
+        context
     }
 
     func superEncoder(forKey key: Key) -> Encoder {
-        let childSlot = TOMLValueSlot()
-        let child = TOMLEncodingContext(
-            encoder: storage.encoder, slot: childSlot, keyPath: storage.keyPath + [key.stringValue]
-        )
-        let childStorage = TOMLKeyedStorage(encoder: storage.encoder, keyPath: child.keyPath, slot: childSlot)
-        child.keyedStorage = childStorage
-        let parent = storage
-        let name = storage.keyName(key)
-        childSlot.onCommit = { [weak parent] v in
-            guard let parent, let v else { return }
-            parent.table[name] = v
-            parent.commit()
-        }
-        return child
+        child(key)
     }
 }
 
-// MARK: - Unkeyed storage
-
-final class TOMLUnkeyedStorage {
-    var array: [TOMLValue] = []
-    let encoder: TOMLEncoder
-    let keyPath: [String]
-    let slot: TOMLValueSlot
-
-    init(encoder: TOMLEncoder, keyPath: [String], slot: TOMLValueSlot) {
-        self.encoder = encoder
-        self.keyPath = keyPath
-        self.slot = slot
-    }
-
-    var pathDescription: String {
-        keyPath.isEmpty ? "root" : keyPath.joined(separator: ".")
-    }
-
-    func commit() {
-        slot.value = .array(array)
-        slot.onCommit?(slot.value)
-    }
-
-    func append<T: Encodable>(_ value: T) throws {
-        let childSlot = TOMLValueSlot()
-        let child = TOMLEncodingContext(
-            encoder: encoder, slot: childSlot, keyPath: keyPath + ["[\(array.count)]"]
-        )
-        try value.encode(to: child)
-        guard let v = childSlot.value else {
-            throw TOMLError(message: "no value encoded at index \(array.count) in \(pathDescription)")
-        }
-        array.append(v)
-        commit()
-    }
-}
+// MARK: - Unkeyed container
 
 struct TOMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
-    let storage: TOMLUnkeyedStorage
+    let context: TOMLEncodingContext
 
-    var count: Int { storage.array.count }
-    var currentIndex: Int { storage.array.count }
+    init(context: TOMLEncodingContext) {
+        self.context = context
+        context.node.becomeArray()
+    }
 
-    var codingPath: [CodingKey] { [] }
+    var count: Int { context.node.elements.count }
 
-    var userInfo: [CodingUserInfoKey: Any] {
-        [:]
+    var codingPath: [CodingKey] { context.codingPath }
+
+    private func child() -> TOMLEncodingContext {
+        let path = context.keyPath + ["[\(count)]"]
+        return TOMLEncodingContext(encoder: context.encoder, node: context.node.append(), keyPath: path)
     }
 
     func encode<T: Encodable>(_ value: T) throws {
-        try storage.append(value)
+        try child().encode(value)
     }
 
     func encodeNil() throws {
         // TOML has no null: use an empty string placeholder.
-        storage.array.append(.string(""))
-        storage.commit()
+        child().node.set(.string(""))
     }
 
     func nestedContainer<NestedKey: CodingKey>(
         keyedBy type: NestedKey.Type
     ) -> KeyedEncodingContainer<NestedKey> {
-        // Reserve a position and write the nested table into it on commit.
-        let index = storage.array.count
-        storage.array.append(.table([:]))
-        let childSlot = TOMLValueSlot()
-        let childStorage = TOMLKeyedStorage(
-            encoder: storage.encoder, keyPath: storage.keyPath + ["[\(index)]"], slot: childSlot
-        )
-        let parent = storage
-        childSlot.onCommit = { v in
-            guard let v else { return }
-            parent.array[index] = v
-        }
-        return KeyedEncodingContainer(TOMLKeyedEncodingContainer<NestedKey>(storage: childStorage))
+        child().container(keyedBy: type)
     }
 
     func nestedUnkeyedContainer() -> UnkeyedEncodingContainer {
-        let index = storage.array.count
-        storage.array.append(.array([]))
-        let childSlot = TOMLValueSlot()
-        let childStorage = TOMLUnkeyedStorage(
-            encoder: storage.encoder, keyPath: storage.keyPath + ["[\(index)]"], slot: childSlot
-        )
-        let parent = storage
-        childSlot.onCommit = { v in
-            guard let v else { return }
-            parent.array[index] = v
-        }
-        return TOMLUnkeyedEncodingContainer(storage: childStorage)
+        child().unkeyedContainer()
     }
 
     func superEncoder() -> Encoder {
-        let ctx = TOMLEncodingContext(encoder: storage.encoder, slot: storage.slot, keyPath: storage.keyPath)
-        ctx.unkeyedStorage = storage
-        return ctx
+        child()
     }
 }
 
@@ -337,110 +284,42 @@ struct TOMLUnkeyedEncodingContainer: UnkeyedEncodingContainer {
 struct TOMLSingleValueEncodingContainer: SingleValueEncodingContainer {
     let context: TOMLEncodingContext
 
-    var codingPath: [CodingKey] { [] }
-
-    var userInfo: [CodingUserInfoKey: Any] {
-        [:]
-    }
+    var codingPath: [CodingKey] { context.codingPath }
 
     func encodeNil() throws {
         // TOML has no null: omit the value.
-        context.slot.value = nil
+        context.node.set(nil)
     }
 
     func encode<T: Encodable>(_ value: T) throws {
-        // The standard library's `Date` conformance is compiled against the
-        // `SingleValueEncodingContainer` protocol, so `Date.encode(to:)`
-        // dispatches `container.encode(date)` through this generic witness
-        // (not the concrete `encode(_ value: Date)`), and without the private
-        // Foundation `userInfo` flag it falls back to encoding a `Double`
-        // timestamp. Intercept `Date` here and encode the TOML date value.
-        if T.self == Date.self {
-            return try encode(value as! Date)
-        }
-        let child = TOMLEncodingContext(
-            encoder: context.encoder, slot: TOMLValueSlot(), keyPath: context.keyPath
-        )
-        try value.encode(to: child)
-        if let v = child.slot.value {
-            context.slot.value = v
-        }
+        try context.encode(value)
     }
 
-    func nestedContainer<NestedKey: CodingKey>(
-        keyedBy type: NestedKey.Type
-    ) -> KeyedEncodingContainer<NestedKey> {
-        let storage = TOMLKeyedStorage(
-            encoder: context.encoder, keyPath: context.keyPath, slot: context.slot
-        )
-        context.keyedStorage = storage
-        return KeyedEncodingContainer(TOMLKeyedEncodingContainer<NestedKey>(storage: storage))
-    }
-
-    func nestedUnkeyedContainer() -> UnkeyedEncodingContainer {
-        let storage = TOMLUnkeyedStorage(
-            encoder: context.encoder, keyPath: context.keyPath, slot: context.slot
-        )
-        context.unkeyedStorage = storage
-        return TOMLUnkeyedEncodingContainer(storage: storage)
-    }
-
-    func superEncoder() -> Encoder {
-        context
-    }
-
-    func encode(_ value: Bool) throws {
-        context.slot.value = .bool(value)
-    }
-
-    func encode(_ value: String) throws {
-        context.slot.value = .string(value)
-    }
-
-    func encode(_ value: UInt64) throws {
-        context.slot.value = .integer(try signed(value))
-    }
-
-    func encode(_ value: Int64) throws {
-        context.slot.value = .integer(value)
-    }
-
-    func encode(_ value: Double) throws {
-        context.slot.value = .float(value)
-    }
-
-    func encode(_ value: Float) throws {
-        context.slot.value = .float(Double(value))
-    }
-
-    func encode(_ value: Int) throws {
-        context.slot.value = .integer(Int64(value))
-    }
+    func encode(_ value: Bool) throws { context.node.set(.bool(value)) }
+    func encode(_ value: String) throws { context.node.set(.string(value)) }
+    func encode(_ value: Double) throws { context.node.set(.float(value)) }
+    func encode(_ value: Float) throws { context.node.set(.float(Double(value))) }
 
     // Every fixed-width integer needs its own overload: without one, the
     // generic `encode<T>` above witnesses the requirement, and the
     // integer's own `encode(to:)` calls back into it forever.
-    func encode(_ value: Int8) throws { context.slot.value = .integer(Int64(value)) }
-    func encode(_ value: Int16) throws { context.slot.value = .integer(Int64(value)) }
-    func encode(_ value: Int32) throws { context.slot.value = .integer(Int64(value)) }
-    func encode(_ value: UInt8) throws { context.slot.value = .integer(Int64(value)) }
-    func encode(_ value: UInt16) throws { context.slot.value = .integer(Int64(value)) }
-    func encode(_ value: UInt32) throws { context.slot.value = .integer(Int64(value)) }
-
-    func encode(_ value: UInt) throws {
-        context.slot.value = .integer(try signed(value))
-    }
+    func encode(_ value: Int) throws { try integer(value) }
+    func encode(_ value: Int8) throws { try integer(value) }
+    func encode(_ value: Int16) throws { try integer(value) }
+    func encode(_ value: Int32) throws { try integer(value) }
+    func encode(_ value: Int64) throws { try integer(value) }
+    func encode(_ value: UInt) throws { try integer(value) }
+    func encode(_ value: UInt8) throws { try integer(value) }
+    func encode(_ value: UInt16) throws { try integer(value) }
+    func encode(_ value: UInt32) throws { try integer(value) }
+    func encode(_ value: UInt64) throws { try integer(value) }
 
     /// TOML integers are signed 64-bit; larger unsigned values throw.
-    private func signed<T: BinaryInteger>(_ value: T) throws -> Int64 {
+    private func integer<T: BinaryInteger>(_ value: T) throws {
         guard let i = Int64(exactly: value) else {
             throw TOMLError(message: "integer \(value) does not fit in a 64-bit signed TOML integer")
         }
-        return i
-    }
-
-    func encode(_ value: Date) throws {
-        context.slot.value = try context.encoder.dateEncodingStrategy.encode(value)
+        context.node.set(.integer(i))
     }
 }
 

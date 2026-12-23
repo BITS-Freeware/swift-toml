@@ -157,6 +157,11 @@ struct Parser {
     private mutating func parseKeyPartTokens() throws -> [String] {
         switch current.kind {
         case .atom(let text):
+            // The lexer also lets `:`, `+` and a space into an atom, for
+            // times, exponents and offsets. None of them can be in a key.
+            guard text.utf8.allSatisfy(Self.isBareKeyByteOrDot) else {
+                throw error("invalid character in bare key \"\(text)\"", at: current)
+            }
             advance()
             if text.contains(".") {
                 return text.split(separator: ".").map(String.init)
@@ -170,6 +175,19 @@ struct Parser {
             return [s]
         default:
             throw error("expected a key part", at: current)
+        }
+    }
+
+    /// True for the bytes a bare key may contain, and for the dot that the
+    /// lexer may have merged into an atom.
+    private static func isBareKeyByteOrDot(_ c: UInt8) -> Bool {
+        switch c {
+        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
+             UInt8(ascii: "0")...UInt8(ascii: "9"),
+             UInt8(ascii: "_"), UInt8(ascii: "-"), UInt8(ascii: "."):
+            return true
+        default:
+            return false
         }
     }
 
@@ -187,7 +205,9 @@ struct Parser {
         case .multiLineLiteralString(let s):
             advance(); return .string(s)
         case .atom(let text):
-            let value = try ValueParser.value(from: text)
+            guard let value = ValueParser.parse(text) else {
+                throw error("invalid value: \"\(text)\"", at: current)
+            }
             advance()
             return value
         case .leftBracket:
@@ -241,14 +261,15 @@ struct Parser {
         let openLine = tokens[index - 1].line
         let node = TableNode()
         node.isInline = true
+        // Newlines are allowed inside an inline table only within a value.
+        // The first key, or the closing brace of an empty table, must be on
+        // the same line as the opening brace.
+        if current.line != openLine {
+            throw error("newline not allowed in inline table", at: current)
+        }
         if current.kind == .rightBrace {
             advance()
             return node.value
-        }
-        // Newlines are allowed inside an inline table only within a value.
-        // The first key must be on the same line as the opening brace.
-        if current.line != openLine {
-            throw error("newline not allowed in inline table", at: current)
         }
         while true {
             let keyStartLine = current.line

@@ -396,9 +396,22 @@ public struct Lexer: Sendable {
                     result += try lexEscapeSequence()
                 }
             } else {
+                try checkCarriageReturn()
                 result.unicodeScalars.append(c)
                 advance()
             }
+        }
+    }
+
+    /// Throws when the current scalar is a carriage return that is not part
+    /// of a CRLF pair, which TOML allows nowhere.
+    private func checkCarriageReturn() throws {
+        if current == "\r" && next != "\n" {
+            throw TOMLError(
+                message: "invalid carriage return not followed by newline",
+                line: line,
+                column: column
+            )
         }
     }
 
@@ -491,10 +504,12 @@ public struct Lexer: Sendable {
                     )
                 }
             }
+            try checkCarriageReturn()
             result.unicodeScalars.append(c)
             advance()
         }
     }
+
     private mutating func lexSignedAtom() throws -> String {
         let sign = current!
         advance()
@@ -627,10 +642,11 @@ public struct Lexer: Sendable {
     /// True when the atom ends in an `e`/`E` exponent marker preceded by a
     /// digit, so a following `+`/`-` is the exponent sign (e.g. `3e+2`).
     private func isExponentSignContext(_ s: String) -> Bool {
-        let scal = Array(s.unicodeScalars)
-        guard scal.count >= 2 else { return false }
-        let last = scal[scal.count - 1]
-        guard last == "e" || last == "E" else { return false }
-        return isDigit(scal[scal.count - 2])
+        // Look at the end only: this runs for every hyphen of an atom, so
+        // reading the whole atom would take quadratic time on a long key.
+        var tail = s.unicodeScalars.reversed().makeIterator()
+        guard let last = tail.next(), last == "e" || last == "E" else { return false }
+        guard let digit = tail.next() else { return false }
+        return isDigit(digit)
     }
 }

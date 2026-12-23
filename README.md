@@ -135,7 +135,8 @@ var decoder = TOMLDecoder()
 decoder.dateDecodingStrategy = .custom { string in ... }
 ```
 
-TOML has no null: encoding a `nil` optional omits the key entirely.
+TOML has no null: encoding a `nil` optional omits the key entirely, and a
+`nil` inside an array throws. A `URL` is written as a string.
 
 ### Key strategies
 
