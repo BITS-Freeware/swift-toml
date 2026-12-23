@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Security
 
 - `TOML.parse` no longer crashes on deeply nested input (arrays, inline
