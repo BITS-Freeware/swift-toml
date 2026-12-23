@@ -15,6 +15,7 @@
 
 ## Log
 
+- 2026-12-23: second review, against Python's tomllib on 90,000 generated documents: stricter bare keys, carriage returns, `infinity`, and table redefinition; encoder rebuilt on a node tree (empty and nested containers, linear time); `URL` as a string; leap seconds and skipped midnights decode.
 - 2026-12-04: verification pass: arrays of tables count towards depth, signed floats with `e+` parse, encoder validates date/time text, Codable integer-width crash and UInt64 trap fixed, underflowing floats round, tagged JSON keeps `-0` and U+FEFF; property and mutation fuzz tests; 118 tests pass.
 - 2026-12-04: audit fixes: nesting-depth limit (ADR 0005), full fractional-second precision, `-0.0`, float range and offset checks, ASCII-only digit scanning, tool executables no longer products, toml-test NOTICE, 5.10 CI job; 100 tests pass.
 - 2026-11-30: repository set up with README, AGENTS, ROADMAP and STATUS.

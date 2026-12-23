@@ -9,9 +9,9 @@ enum ValueParser {
     /// Parses an atom into a scalar value.
     ///
     /// - Parameter atom: the raw source text of the atom.
-    /// - Returns: the classified value.
-    /// - Throws: `TOMLError` if the atom is not a valid value.
-    static func value(from atom: String) throws -> TOMLValue {
+    /// - Returns: the classified value, or `nil` if the atom is not a valid
+    ///   value.
+    static func parse(_ atom: String) -> TOMLValue? {
         // Booleans.
         if atom == "true" { return .bool(true) }
         if atom == "false" { return .bool(false) }
@@ -19,13 +19,8 @@ enum ValueParser {
         // Special floats: inf and nan (optionally signed).
         if let special = specialFloat(atom) { return .float(special) }
 
-        // Integers and floats.
-        if let number = parseNumber(atom) { return number }
-
-        // Dates and times.
-        if let dateTime = parseDateTime(atom) { return dateTime }
-
-        throw TOMLError(message: "invalid value: \"\(atom)\"")
+        // Integers and floats, then dates and times.
+        return parseNumber(atom) ?? parseDateTime(atom)
     }
 
     // MARK: - Special floats
@@ -40,7 +35,7 @@ enum ValueParser {
             body = atom
         }
         switch body {
-        case "inf", "infinity":
+        case "inf":
             return negative ? -.infinity : .infinity
         case "nan":
             return .nan

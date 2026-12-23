@@ -81,6 +81,16 @@ final class TOMLDecodingContext: Decoder {
         }
     }
 
+    /// Decodes a string value as a `URL`; returns `nil` for any other value,
+    /// so that `URL`'s own table form (written by 0.1.0) still decodes.
+    func decodeURLValue() throws -> URL? {
+        guard case .string(let s) = value else { return nil }
+        guard let url = URL(string: s) else {
+            throw mismatch(expected: "URL", found: "string \(s.debugDescription)")
+        }
+        return url
+    }
+
     func childContext(key: String) -> TOMLDecodingContext {
         TOMLDecodingContext(value: value, decoder: decoder, keyPath: keyPath + [key])
     }
@@ -173,6 +183,7 @@ struct TOMLKeyedContainer<Key: CodingKey>: KeyedDecodingContainerProtocol {
             }
             return date as! T
         }
+        if T.self == URL.self, let url = try child.decodeURLValue() { return url as! T }
         return try T(from: child)
     }
 
@@ -262,6 +273,7 @@ final class TOMLUnkeyedContainer: UnkeyedDecodingContainer {
             }
             return date as! T
         }
+        if T.self == URL.self, let url = try child.decodeURLValue() { return url as! T }
         return try T(from: child)
     }
 
@@ -295,8 +307,13 @@ final class TOMLUnkeyedContainer: UnkeyedDecodingContainer {
         return TOMLUnkeyedContainer(array: nested, context: child(at: index))
     }
 
+    /// The next element, as `TOMLEncoder` writes it.
     func superDecoder() throws -> Decoder {
-        context
+        defer { index += 1 }
+        guard index < array.count else {
+            throw TOMLError(message: "array index \(index) out of bounds at \(context.pathDescription)")
+        }
+        return child(at: index)
     }
 }
 
@@ -445,6 +462,7 @@ struct TOMLSingleValueContainer: SingleValueDecodingContainer {
         if type == Date.self {
             return try decodeDate() as! T
         }
+        if type == URL.self, let url = try context.decodeURLValue() { return url as! T }
         // Let the type drive its own decoding (e.g. enums).
         return try T(from: context)
     }
@@ -512,11 +530,28 @@ extension TOMLDecoder.DateDecodingStrategy {
 
 enum TOMLDateParsing {
     /// Parses any of the four TOML date forms under the default strategy.
-    static func iso8601(kind: String, string original: String, at path: String) throws -> Date {
-        let bad = TOMLError(message: "cannot parse date \"\(original)\" at \(path)")
+    /// Local forms are read in `timeZone`.
+    static func iso8601(
+        kind: String, string original: String, at path: String, timeZone: TimeZone = .current
+    ) throws -> Date {
         // Values keep every fractional digit as written; the formatters
-        // read milliseconds, so hand them exactly three digits.
-        let string = millisecondFraction(original)
+        // read milliseconds, so hand them exactly three digits. They do not
+        // read a leap second (`:60`, which TOML allows), so hand them the
+        // second before it and add one.
+        var string = millisecondFraction(original)
+        var leapSecond: TimeInterval = 0
+        if let range = string.range(of: ":60"), string[..<range.lowerBound].contains(":") {
+            string.replaceSubrange(range, with: ":59")
+            leapSecond = 1
+        }
+        guard let date = parse(string, kind: kind, timeZone: timeZone) else {
+            throw TOMLError(message: "cannot parse date \"\(original)\" at \(path)")
+        }
+        return date.addingTimeInterval(leapSecond)
+    }
+
+    private static func parse(_ string: String, kind: String, timeZone: TimeZone) -> Date? {
+        let formats: [String]
         switch kind {
         case "datetime":
             // Offset date-time: RFC 3339 with an explicit offset.
@@ -524,37 +559,21 @@ enum TOMLDateParsing {
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             if let d = formatter.date(from: string) { return d }
             formatter.formatOptions = [.withInternetDateTime]
-            if let d = formatter.date(from: string) { return d }
-            throw bad
-        case "local-datetime":
-            // No offset: interpret in the current time zone.
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone.current
-            formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-            if let d = formatter.date(from: string) { return d }
-            formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS"
-            if let d = formatter.date(from: string) { return d }
-            throw bad
-        case "local-date":
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            formatter.timeZone = TimeZone.current
-            guard let d = formatter.date(from: string) else { throw bad }
-            return d
-        case "local-time":
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone.current
-            formatter.dateFormat = "HH:mm:ss"
-            if let d = formatter.date(from: string) { return d }
-            formatter.dateFormat = "HH:mm:ss.SSS"
-            guard let d = formatter.date(from: string) else { throw bad }
-            return d
-        default:
-            throw bad
+            return formatter.date(from: string)
+        case "local-datetime": formats = ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.SSS"]
+        case "local-date": formats = ["yyyy-MM-dd"]
+        case "local-time": formats = ["HH:mm:ss", "HH:mm:ss.SSS"]
+        default: return nil
         }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        // The text is already validated. A strict formatter would only add
+        // failures for times that a daylight-saving change skips, which
+        // includes midnight, and so whole dates, in some time zones.
+        formatter.isLenient = true
+        formatter.dateFormat = formats[string.contains(".") ? 1 : 0]
+        return formatter.date(from: string)
     }
 
     /// Pads or truncates (never rounds, as TOML requires) the fractional

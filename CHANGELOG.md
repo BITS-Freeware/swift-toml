@@ -12,9 +12,14 @@ to [Semantic Versioning](https://semver.org/).
   tables, long dotted keys or headers). Nesting deeper than `maxDepth`
   (default 256) throws a `TOMLError` with `kind == .limitExceeded`.
   `TOML.encode` and the tagged-JSON codec apply the same limit.
+- A long bare key with many hyphens no longer takes quadratic time to parse
+  (a 100 KB key took 30 seconds).
 
 ### Changed
 
+- Behavior change: `TOMLEncoder` writes a `URL` as a string, not as a
+  `{ relative = "..." }` table. `TOMLDecoder` reads both forms.
+- Behavior change: a key whose value encodes as nil is omitted; it threw.
 - Behavior change: date-times and times keep all fractional-second digits as
   written; they were previously padded or truncated to three digits.
 - Behavior change: float literals that overflow (`1e400`) are rejected
@@ -36,6 +41,22 @@ to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `TOMLEncoder` encodes empty arrays, empty dictionaries, and types without
+  properties. Any value that held one threw "no value encoded".
+- `TOMLEncoder` writes a nested keyed container as a table under its key. Its
+  keys were merged into the parent table, overwriting keys of the same name.
+- `TOMLEncoder` applies the key strategy to nested unkeyed containers, and
+  gives a super encoder of an array its own element, which
+  `TOMLDecoder` reads back.
+- `TOMLEncoder` takes linear time for large arrays and dictionaries (80,000
+  integers took 18 seconds).
+- The parser rejects `infinity` as a float (TOML has only `inf`), a carriage
+  return without a newline in a multi-line string, `:` and `+` in a bare
+  key, a newline inside an empty inline table, and a header for a table that
+  a dotted key already defined.
+- An invalid value error carries its line and column.
+- `TOMLDecoder` decodes a local date whose midnight a daylight-saving change
+  skips, and leap seconds (`23:59:60`). Both threw.
 - `TOMLEncoder` no longer crashes with a stack overflow when a value holds
   an `Int8`, `Int16`, `Int32`, `UInt8`, `UInt16` or `UInt32`, and throws
   instead of trapping for a `UInt64` or `UInt` above `Int64.max`.

@@ -47,7 +47,7 @@ enum TOMLSerializer {
     /// corrupt the document or add keys, so text that is not a valid TOML
     /// value of the same kind throws.
     private static func encodeDateTime(_ value: TOMLValue, text: String) throws -> String {
-        switch (value, try? ValueParser.value(from: text)) {
+        switch (value, ValueParser.parse(text)) {
         case (.dateTime, .dateTime(let s)?), (.localDateTime, .localDateTime(let s)?),
              (.localDate, .localDate(let s)?), (.localTime, .localTime(let s)?):
             return s

@@ -94,6 +94,10 @@ final class TableNode {
                         line: token.line, column: token.column
                     )
                 }
+                // The dotted key defines this table, even when an earlier
+                // header such as `[a.b.c]` had only implied it, so a later
+                // header may not define it again.
+                existing.createdByDottedKey = true
                 node = existing
             } else {
                 let child = TableNode()
