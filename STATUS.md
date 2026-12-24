@@ -14,6 +14,7 @@
 
 ## Log
 
+- 2026-12-24: releases come from a workflow once CI passes on `main`.
 - 2026-12-23: version 0.2.0.
 - 2026-12-23: second review, against Python's tomllib on 90,000 generated documents: stricter bare keys, carriage returns, `infinity`, and table redefinition; encoder rebuilt on a node tree (empty and nested containers, linear time); `URL` as a string; leap seconds and skipped midnights decode.
 - 2026-12-04: verification pass: arrays of tables count towards depth, signed floats with `e+` parse, encoder validates date/time text, Codable integer-width crash and UInt64 trap fixed, underflowing floats round, tagged JSON keeps `-0` and U+FEFF; property and mutation fuzz tests; 118 tests pass.
