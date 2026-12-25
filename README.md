@@ -180,3 +180,7 @@ Apple M6, release build). See `docs/PERF.md`.
 
 The parser and serializer pass the official `toml-test` suite (valid, invalid
 and round-trip cases), vendored under `Tests/TOMLTests/Conformance/toml-test/`.
+
+## Web Pages
+
+- [swift-toml on bristleconeit.com](https://bristleconeit.com/freeware/swift-toml/): what it does, how to install it, and the release notes
